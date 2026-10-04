@@ -3,7 +3,7 @@
 Ordinary KIAC node VMs use the kernel configured in apple/container.
 Older installations can retain a minimal kernel without the features
 needed by overlay and eBPF CNIs. KIAC's explicit `--kernel full` path
-provides a checksum-pinned kernel for Cilium and Flannel; the runtime's
+provides a checksum-pinned kernel for Cilium, Flannel, and Calico; the runtime's
 newer default kernel does not change that selection requirement.
 
 This directory holds the configuration for that full kernel. See the
