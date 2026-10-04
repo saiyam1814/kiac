@@ -118,13 +118,11 @@ func TestInstallCNIRejectsFlannelWithoutKernel(t *testing.T) {
 	}
 }
 
-func TestInstallCNIErrorsNameFlannel(t *testing.T) {
-	m := NewManager()
-	if err := m.installCNI("cp", Config{CNI: "calico"}); err == nil || !strings.Contains(err.Error(), "flannel") {
-		t.Fatalf("calico rejection should point at flannel as an option, got: %v", err)
-	}
-	if err := m.installCNI("cp", Config{CNI: "wat"}); err == nil || !strings.Contains(err.Error(), "flannel") {
-		t.Fatalf("unknown-CNI error should list flannel as supported, got: %v", err)
+func TestInstallCNIRejectsUnknownCNI(t *testing.T) {
+	err := NewManager().installCNI("cp", Config{CNI: "wat"})
+	want := `unknown --cni "wat" (supported: kindnet, cilium, flannel, calico, none)`
+	if err == nil || err.Error() != want {
+		t.Fatalf("installCNI(wat) = %v, want %q", err, want)
 	}
 }
 
@@ -423,7 +421,8 @@ func TestValidateCNIFailsBeforeBoot(t *testing.T) {
 		{Config{CNI: "flannel", Kernel: "/k/Image"}, ""},
 		{Config{CNI: "flannel"}, "--kernel full"},
 		{Config{CNI: "cilium"}, "--kernel full"},
-		{Config{CNI: "calico", Kernel: "/k/Image"}, "--cni flannel"},
+		{Config{CNI: "calico", Kernel: "/k/Image"}, ""},
+		{Config{CNI: "calico"}, "--cni calico needs the full node kernel: add --kernel full (or a --kernel path)"},
 		{Config{CNI: "bogus"}, "unknown --cni"},
 		{Config{CNI: "kindnet; rm -rf /"}, "unknown --cni"},
 	}

@@ -60,6 +60,9 @@ func TestValidateIPFamily(t *testing.T) {
 		{"dual with flannel fails", Config{IPFamily: DualStack, Kernel: "/x", CNI: "flannel"}, true},
 		{"ipv6 with flannel fails", Config{IPFamily: IPv6, Kernel: "/x", CNI: "flannel"}, true},
 		{"ipv4 with flannel ok", Config{IPFamily: IPv4, Kernel: "/x", CNI: "flannel"}, false},
+		{"dual with calico fails", Config{IPFamily: DualStack, Kernel: "/x", CNI: "calico"}, true},
+		{"ipv6 with calico fails", Config{IPFamily: IPv6, Kernel: "/x", CNI: "calico"}, true},
+		{"ipv4 with calico ok", Config{IPFamily: IPv4, Kernel: "/x", CNI: "calico"}, false},
 		{"bogus family fails", Config{IPFamily: "nope"}, true},
 	}
 	for _, tt := range tests {

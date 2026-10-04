@@ -39,6 +39,7 @@ func TestFlagOnlyClusterCommandsRejectArgs(t *testing.T) {
 func TestCreateClusterWaitValidation(t *testing.T) {
 	cases := []struct {
 		name       string
+		cni        string
 		configWait string
 		flagWait   string
 		wantWait   time.Duration
@@ -56,6 +57,9 @@ func TestCreateClusterWaitValidation(t *testing.T) {
 		{name: "positive flag overrides zero config", configWait: "0s", flagWait: "3m", wantWait: 3 * time.Minute, wantErr: "kernel file"},
 		{name: "positive flag overrides negative config", configWait: "-1s", flagWait: "3m", wantWait: 3 * time.Minute, wantErr: "kernel file"},
 		{name: "positive flag overrides malformed config", configWait: "banana", flagWait: "3m", wantWait: 3 * time.Minute, wantErr: "kernel file"},
+		{name: "calico default wait", cni: "calico", wantWait: 15 * time.Minute, wantErr: "kernel file"},
+		{name: "flag overrides calico default", cni: "calico", flagWait: "3m", wantWait: 3 * time.Minute, wantErr: "kernel file"},
+		{name: "config overrides calico default", cni: "calico", configWait: "2m", wantWait: 2 * time.Minute, wantErr: "kernel file"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -67,7 +71,7 @@ func TestCreateClusterWaitValidation(t *testing.T) {
 			})
 			dir := t.TempDir()
 			t.Setenv("HOME", dir)
-			createCfg = cluster.Config{Name: "invalid name"}
+			createCfg = cluster.Config{Name: "invalid name", CNI: tc.cni}
 			createConfigFile = ""
 			createKernel = filepath.Join(dir, "missing-kernel")
 			createIPFamily = "ipv4"
@@ -219,10 +223,14 @@ func TestCreateClusterCNIPrechecksFailFast(t *testing.T) {
 		{name: "gpu rejects flannel", cfg: cluster.Config{GPUWorkers: 1}, flags: []string{"--cni=flannel"}, want: "support --cni kindnet or cilium"},
 		{name: "dual-stack rejects flannel", ipFamily: "dual", kernel: "file", flags: []string{"--cni=flannel"}, want: "does not support --cni flannel"},
 		{name: "cni names are lowercase", kernel: "file", flags: []string{"--cni=Flannel"}, want: "unknown --cni"},
-		{name: "calico fails before boot", kernel: "file", flags: []string{"--cni=calico"}, want: "calico is not bundled"},
+		{name: "calico without kernel", flags: []string{"--cni=calico"}, want: "--cni calico needs the full node kernel"},
+		{name: "config file calico without kernel", config: "cni: calico\n", want: "--cni calico needs the full node kernel"},
+		{name: "k3s rejects calico", distro: "k3s", flags: []string{"--cni=calico"}, want: "cni selection applies to --distro kubeadm only"},
+		{name: "gpu rejects calico", cfg: cluster.Config{GPUWorkers: 1}, flags: []string{"--cni=calico"}, want: "support --cni kindnet or cilium"},
+		{name: "dual-stack rejects calico", ipFamily: "dual", kernel: "file", flags: []string{"--cni=calico"}, want: "--ip-family dual does not support --cni calico yet"},
+		{name: "ipv6 rejects calico", ipFamily: "ipv6", kernel: "file", flags: []string{"--cni=calico"}, want: "--ip-family ipv6 does not support --cni calico yet"},
 		{name: "typo fails before boot", kernel: "file", flags: []string{"--cni=flanel"}, want: "unknown --cni"},
 		{name: "typo fails before the kernel download", kernel: "full", flags: []string{"--cni=flanel"}, want: "unknown --cni"},
-		{name: "calico fails before the kernel download", kernel: "full", flags: []string{"--cni=calico"}, want: "calico is not bundled"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
