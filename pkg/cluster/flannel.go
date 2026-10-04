@@ -106,19 +106,20 @@ func (m *Manager) installFlannel(cp string, cfg Config) error {
 	})
 }
 
-// flannelRolloutGrace is how long past --wait the outer container exec
-// may live. kubectl enforces --timeout itself and normally exits first
-// with its own message; the grace only covers its startup (discovery,
-// REST mapping) so a rollout that completes right at the budget is not
-// cut off, while a wedged exec is still bounded instead of hanging.
-const flannelRolloutGrace = time.Second
+// cniExecGrace is how long past kubectl's own --timeout the outer
+// container exec may live. kubectl enforces --timeout itself and
+// normally exits first with its own message; the grace only covers its
+// startup (discovery, REST mapping) so a wait that completes right at
+// the budget is not cut off, while a wedged exec is still bounded
+// instead of hanging.
+const cniExecGrace = time.Second
 
-// flannelDiagnosticBudget bounds the whole post-timeout diagnostic pass
+// cniDiagnosticBudget bounds a whole post-timeout diagnostic pass
 // (pod list, events, logs). It is separate from and much smaller than
-// the rollout budget: --wait has already been spent by the time it
+// the readiness budget: --wait has already been spent by the time it
 // runs, and a wedged API server must not turn a failed rollout into a
 // hang. A var so tests can shrink it.
-var flannelDiagnosticBudget = 10 * time.Second
+var cniDiagnosticBudget = 10 * time.Second
 
 // execFunc is the shape of runtime.Client.ExecTimeout: a bounded command
 // inside a node, returning combined output even on failure.
@@ -155,7 +156,7 @@ func waitFlannelRollout(cp string, timeout time.Duration, exec execFunc) error {
 	// session cannot outlive --wait. The outer bound is derived from the
 	// same floored budget kubectl receives, so the grace is never eaten
 	// by the rounding.
-	_, err := exec(cp, budget+flannelRolloutGrace, "kubectl", "--kubeconfig", adminConf,
+	_, err := exec(cp, budget+cniExecGrace, "kubectl", "--kubeconfig", adminConf,
 		fmt.Sprintf("--request-timeout=%ds", seconds),
 		"-n", "kube-flannel", "rollout", "status", "daemonset/kube-flannel-ds",
 		fmt.Sprintf("--timeout=%ds", seconds))
@@ -173,40 +174,44 @@ func waitFlannelRollout(cp string, timeout time.Duration, exec execFunc) error {
 // before create tears the cluster down: the pod list (whose STATUS
 // column names init-container failures such as Init:ImagePullBackOff),
 // recent namespace events (which carry the pull or crash reason), and
-// the tail of every container's logs, init containers included. Each
-// command is bounded separately under one shared budget, and whatever
-// output a command produced is kept even when it fails, so a broken
-// logs request cannot discard a pod listing that already explains the
-// failure.
+// the tail of every container's logs, init containers included.
 func flannelDiagnostics(cp string, exec execFunc) string {
-	kubectl := func(requestTimeout time.Duration, args ...string) []string {
-		return append([]string{"kubectl", "--kubeconfig", adminConf,
-			fmt.Sprintf("--request-timeout=%ds", max(1, int(requestTimeout.Seconds()))),
-			"-n", "kube-flannel"}, args...)
-	}
-	sections := []struct {
-		label string
-		tail  int // trailing lines to keep; 0 keeps everything
-		args  []string
-	}{
-		{"pods", 0, []string{"get", "pods", "-o", "wide"}},
+	return boundedDiagnostics(cp, exec, []diagnosticSection{
+		{"pods", 0, []string{"-n", "kube-flannel", "get", "pods", "-o", "wide"}},
 		// creationTimestamp is set on every event; lastTimestamp is null
 		// for events.k8s.io-recorded ones, which would sort first and be
 		// the ones the tail drops.
-		{"recent events", 20, []string{"get", "events", "--sort-by=.metadata.creationTimestamp"}},
+		{"recent events", 20, []string{"-n", "kube-flannel", "get", "events", "--sort-by=.metadata.creationTimestamp"}},
 		// Ten lines per container, capped overall so a large cluster
 		// still yields a readable error.
-		{"logs", 200, []string{"logs", "-l", "app=flannel", "--all-containers", "--prefix", "--ignore-errors", "--tail=10"}},
-	}
-	deadline := time.Now().Add(flannelDiagnosticBudget)
+		{"logs", 200, []string{"-n", "kube-flannel", "logs", "-l", "app=flannel", "--all-containers", "--prefix", "--ignore-errors", "--tail=10"}},
+	})
+}
+
+// diagnosticSection is one kubectl command in a post-timeout diagnostic
+// pass. tail keeps that many trailing lines; 0 keeps everything.
+type diagnosticSection struct {
+	label string
+	tail  int
+	args  []string
+}
+
+// boundedDiagnostics runs each section's kubectl command on cp under one
+// shared cniDiagnosticBudget, each bounded separately. Whatever output a
+// command produced is kept even when it fails, so a broken logs request
+// cannot discard a pod listing that already explains the failure.
+func boundedDiagnostics(cp string, exec execFunc, sections []diagnosticSection) string {
+	deadline := time.Now().Add(cniDiagnosticBudget)
 	var out []string
 	for _, section := range sections {
 		remaining := time.Until(deadline)
 		if remaining <= 0 {
-			out = append(out, fmt.Sprintf("%s: skipped, diagnostic budget of %s exhausted", section.label, flannelDiagnosticBudget))
+			out = append(out, fmt.Sprintf("%s: skipped, diagnostic budget of %s exhausted", section.label, cniDiagnosticBudget))
 			continue
 		}
-		text, err := exec(cp, remaining, kubectl(remaining, section.args...)...)
+		command := append([]string{"kubectl", "--kubeconfig", adminConf,
+			fmt.Sprintf("--request-timeout=%ds", max(1, int(remaining.Seconds())))}, section.args...)
+		text, err := exec(cp, remaining, command...)
 		text = strings.TrimSpace(text)
 		if section.tail > 0 {
 			text = lastLines(text, section.tail)
