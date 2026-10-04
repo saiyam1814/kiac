@@ -101,9 +101,13 @@ func TestMetaHasDistroSpecificVersionDefaults(t *testing.T) {
 		DefaultGPUImage   string                      `json:"defaultGPUImage"`
 		GPUDrivers        []string                    `json:"gpuDrivers"`
 		Capabilities      []cluster.ClusterCapability `json:"capabilities"`
+		CNIs              []string                    `json:"cnis"`
 	}
 	if err := json.NewDecoder(rec.Body).Decode(&got); err != nil {
 		t.Fatal(err)
+	}
+	if strings.Join(got.CNIs, ",") != "kindnet,cilium,flannel,calico,none" {
+		t.Fatalf("cnis = %v", got.CNIs)
 	}
 	if len(got.Versions) == 0 || got.Versions[0] != got.DefaultVersion {
 		t.Fatalf("kubeadm versions/default = %v/%q", got.Versions, got.DefaultVersion)
@@ -468,6 +472,23 @@ func TestCreateClusterArgsForRealGPU(t *testing.T) {
 	}
 	if _, err := createClusterArgs(createReq{Name: "gpu", GPUWorkers: 1, CNI: "flannel"}); err == nil {
 		t.Fatal("GPU kubeadm cluster with flannel was accepted; flannel needs the apple/container full kernel")
+	}
+	if _, err := createClusterArgs(createReq{Name: "gpu", GPUWorkers: 1, CNI: "calico"}); err == nil || err.Error() != `GPU kubeadm clusters support kindnet or cilium, not "calico"` {
+		t.Fatalf("GPU kubeadm cluster with calico: err = %v", err)
+	}
+}
+
+func TestCreateClusterArgsForCalico(t *testing.T) {
+	args, err := createClusterArgs(createReq{Name: "cal", Workers: 3, Distro: "kubeadm", CNI: "calico"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := strings.Join(args, " "), "create cluster --name cal --workers 3 --cni calico --kernel full"; got != want {
+		t.Fatalf("args = %q, want %q", got, want)
+	}
+	_, err = createClusterArgs(createReq{Name: "x", Distro: "kubeadm", CNI: "Calico"})
+	if want := `unknown CNI "Calico" (supported: kindnet, cilium, flannel, calico, none)`; err == nil || err.Error() != want {
+		t.Fatalf("err = %v, want %q", err, want)
 	}
 }
 
