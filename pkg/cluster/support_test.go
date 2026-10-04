@@ -208,8 +208,42 @@ esac
 		t.Fatalf("flannel logs not collected: %q", got["kubernetes/cni-flannel.log"])
 	}
 	for name := range got {
-		if strings.HasPrefix(name, "kubernetes/cni-kindnet") || strings.HasPrefix(name, "kubernetes/cni-cilium") {
+		if strings.HasPrefix(name, "kubernetes/cni-kindnet") || strings.HasPrefix(name, "kubernetes/cni-cilium") || strings.HasPrefix(name, "kubernetes/cni-calico") {
 			t.Fatalf("collected %s for a flannel cluster", name)
+		}
+	}
+}
+
+func TestSupportCollectsCalicoOperatorState(t *testing.T) {
+	bin := filepath.Join(t.TempDir(), "container")
+	script := `#!/bin/sh
+case "$*" in
+  *"get daemonset calico-node -n calico-system"*) printf '{"status":{"desiredNumberScheduled":3,"numberReady":3}}\n' ;;
+  *"get daemonsets,pods -n calico-system -l k8s-app=calico-node"*) printf 'CALICO_PODS\n' ;;
+  *"logs -n calico-system -l k8s-app=calico-node --all-containers --prefix --ignore-errors"*) printf 'FELIX_LOG\n' ;;
+  *"get tigerastatus -o yaml"*) printf 'TIGERA_STATUS\n' ;;
+  *"logs -n tigera-operator deployment/tigera-operator --tail=500"*) printf 'OPERATOR_LOG\n' ;;
+esac
+`
+	if err := os.WriteFile(bin, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	report := VerificationReport{}
+	report.add(VerificationPass, "kubernetes.api", "Kubernetes API", "ok", "")
+	collector := &supportCollector{}
+	collector.collectKubernetes(&Manager{rt: &runtime.Client{Bin: bin}}, "kiac-dev-control-plane", "kubeadm", report, 10*time.Second, false)
+	got := map[string]string{}
+	for _, file := range collector.files {
+		got[file.name] = string(file.data)
+	}
+	for file, want := range map[string]string{
+		"kubernetes/cni-calico.txt":               "CALICO_PODS",
+		"kubernetes/cni-calico.log":               "FELIX_LOG",
+		"kubernetes/cni-calico-tigerastatus.yaml": "TIGERA_STATUS",
+		"kubernetes/cni-calico-operator.log":      "OPERATOR_LOG",
+	} {
+		if !strings.HasSuffix(got[file], "\n\n"+want+"\n") {
+			t.Errorf("%s = %q, want it to end with %s", file, got[file], want)
 		}
 	}
 }

@@ -345,6 +345,7 @@ func (m *Manager) verifyKubernetesData(report *VerificationReport, infos []runti
 // it runs on every node.
 type cniDaemonSet struct {
 	name, namespace, daemonSet, selector string
+	supportCommands                      []supportKubectlCommand
 }
 
 // cniDaemonSets lists the pod networks kiac installs. verify and the
@@ -355,6 +356,10 @@ var cniDaemonSets = []cniDaemonSet{
 	{name: "kindnet", namespace: "kube-system", daemonSet: "kindnet", selector: "app=kindnet"},
 	{name: "cilium", namespace: "kube-system", daemonSet: "cilium", selector: "k8s-app=cilium"},
 	{name: "flannel", namespace: "kube-flannel", daemonSet: "kube-flannel-ds", selector: "app=flannel"},
+	{name: "calico", namespace: "calico-system", daemonSet: "calico-node", selector: "k8s-app=calico-node", supportCommands: []supportKubectlCommand{
+		{file: "cni-calico-tigerastatus.yaml", args: []string{"get", "tigerastatus", "-o", "yaml"}, optional: true},
+		{file: "cni-calico-operator.log", args: []string{"logs", "-n", "tigera-operator", "deployment/tigera-operator", "--tail=500"}, optional: true},
+	}},
 }
 
 // detectCNI returns the installed pod network and its DaemonSet JSON.
@@ -390,7 +395,7 @@ func (m *Manager) verifyCNI(report *VerificationReport, cp string, timeout time.
 		return
 	}
 	if !found {
-		report.add(VerificationSkip, "network.cni", "pod network", "no kindnet, cilium, or flannel DaemonSet (--cni none, k3s bundled Flannel, or a custom CNI)", "")
+		report.add(VerificationSkip, "network.cni", "pod network", "no kindnet, cilium, flannel, or calico DaemonSet (--cni none, k3s bundled Flannel, or a custom CNI)", "")
 		return
 	}
 	hint := fmt.Sprintf("kubectl -n %s get pods -l %s -o wide", cni.namespace, cni.selector)

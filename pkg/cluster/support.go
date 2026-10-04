@@ -211,6 +211,10 @@ func (c *supportCollector) collectKubernetes(m *Manager, cp, distro string, repo
 		args = []string{"logs", "-n", cni.namespace, "-l", cni.selector, "--all-containers", "--prefix", "--ignore-errors", "--tail=500"}
 		out, err = m.diagnosticKubectl(cp, distro, timeout, args...)
 		c.addCommand("kubernetes/cni-"+cni.name+".log", "runtime exec "+cp+" kubectl "+strings.Join(args, " "), out, err, true)
+		for _, command := range cni.supportCommands {
+			out, err := m.diagnosticKubectl(cp, distro, timeout, command.args...)
+			c.addCommand("kubernetes/"+command.file, "runtime exec "+cp+" kubectl "+strings.Join(command.args, " "), out, err, command.optional)
+		}
 	}
 	if hasGPU {
 		for _, workload := range []string{"daemonset/kiac-gpu-dra", "daemonset/kiac-gpu-device-plugin", "deployment/" + gpuCompatName} {
