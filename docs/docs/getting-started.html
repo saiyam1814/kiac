@@ -95,12 +95,21 @@ kiac create cluster --config cluster.yaml    <span class="c"># declarative; see 
   <ul>
     <li>The context, cluster, and user are all named <code>kiac-&lt;name&gt;</code>, e.g. <code>kiac-dev</code>.</li>
     <li>The server address is the control-plane VM's IP on port 6443, reachable directly from your Mac.</li>
-    <li>The first time kiac touches your kubeconfig it saves a backup at <code>~/.kube/config.kiac.bak</code>, and never overwrites that backup afterwards.</li>
-    <li><code>kiac delete cluster</code> removes exactly those entries again.</li>
+    <li>When merging into a nonempty file, kiac saves its original contents beside it with a <code>.kiac.bak</code> suffix. An existing backup is not overwritten.</li>
+    <li><code>kiac delete cluster</code> removes those entries and clears the current context if it pointed at that cluster. It does not switch back to an earlier context.</li>
   </ul>
   <pre><code>kubectl config current-context    <span class="c"># kiac-dev</span>
 kubectl get nodes -o wide         <span class="c"># note: every node has its own INTERNAL-IP</span></code></pre>
-  <p>Need a standalone kubeconfig file (for a tool or another shell)? The <a href="dashboard.html">dashboard</a> offers a per-cluster download.</p>
+  <p>For a standalone copy of an existing cluster’s admin credentials, use <a href="cli-reference.html#get-kubeconfig"><code>kiac get kubeconfig --name dev</code></a>. Exporting a copy does not change where create, resume, or delete writes.</p>
+
+  <h3 id="isolated-kubeconfig">Keep a lab out of your usual kubeconfig</h3>
+  <p>In a dedicated terminal, point <code>KUBECONFIG</code> at one absolute file path. Kiac creates the file if needed. For jobs running at the same time, choose a different path <em>and</em> cluster name for each.</p>
+  <pre><code>export KUBECONFIG="$HOME/.kube/kiac-lab-a.yaml"
+kiac create cluster --name lab-a
+kubectl config current-context    <span class="c"># kiac-lab-a, in the lab file only</span>
+kubectl get nodes</code></pre>
+  <p>Keep that path set for <code>kiac resume cluster --name lab-a</code> after a reboot and <code>kiac delete cluster --name lab-a</code> when you are finished. Export it again if you open a new terminal. This works for kubeadm and K3s.</p>
+  <div class="warn"><b>Use one file, not a list.</b> With an unset, empty, or colon-separated <code>KUBECONFIG</code>, kiac writes to <code>~/.kube/config</code> instead. This differs from how <code>kubectl</code> reads a list of files.</div>
 
   <h2 id="deploy">4. First deploy</h2>
   <p>Because kiac-lb is installed by default and assigns node IPs, a plain <code>type: LoadBalancer</code> Service gets a real address within seconds:</p>

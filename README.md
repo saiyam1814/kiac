@@ -160,7 +160,7 @@ kiac create cluster --name dev --workers 2   # 1 control plane + 2 workers
 Cluster "dev" is ready in 1m35s. Every node is its own lightweight VM.
 ```
 
-The kubeconfig is merged into `~/.kube/config` as context `kiac-dev` (your existing config is backed up to `~/.kube/config.kiac.bak` the first time).
+By default, Kiac adds `kiac-dev` to `~/.kube/config` and makes it the current context. To leave your usual kubeconfig alone, set `KUBECONFIG` to **one absolute file path** before creating the cluster, then use that same path for resume and delete. For concurrent jobs, give each job its own file and cluster name. See [the isolated lab example](https://saiyam1814.github.io/kiac/docs/getting-started.html#isolated-kubeconfig).
 
 ### Pick a flavor
 
@@ -321,7 +321,8 @@ kiac create cluster -p 127.0.0.1:8080:80    # publish localhost:8080 to control-
 kiac ui                                      # local web console: manage clusters, kubectl Console per cluster
 kiac get clusters                            # -o wide for versions/age, -o json for scripts
 kiac get nodes --name dev
-kiac get kubeconfig --name dev > dev.kubeconfig  # standalone kubeconfig; ~/.kube/config untouched
+client_config=$(mktemp)                      # new private file for cluster-admin credentials
+kiac get kubeconfig --name dev > "$client_config"  # standalone copy; remove when done
 kiac stop node worker-1 --name dev           # real node failure: NotReady, eviction, rescheduling
 kiac start node worker-1 --name dev          # node rejoins; idempotent
 kiac resume cluster --name dev               # bring a cluster back after a host reboot; idempotent
@@ -379,7 +380,7 @@ Full guides and command reference live on the [docs site](https://saiyam1814.git
 | `--config` | | cluster config YAML (see [`examples/cluster.yaml`](examples/cluster.yaml)); flags set explicitly on the command line override file values (`--kernel` is flag-only) |
 | `--wait` | `5m` | positive timeout for each readiness step, including CNI installation; zero and negative values are rejected |
 
-`--publish` is supported on ordinary apple/container clusters and forwards only to the control-plane VM. Publishing port 6443 does not add certificate SANs. For kubeadm, a client connecting through a published endpoint can retain verified TLS by setting `tls-server-name` to the existing certificate identity `kiac-<name>-control-plane`, while retaining the generated CA and client credentials. The generated kubeconfig still uses the node address; changing its endpoint is a separate client configuration step.
+`--publish` is supported on ordinary apple/container clusters and forwards only to the control-plane VM. Publishing port 6443 does not add certificate SANs. For kubeadm, a client connecting through a published endpoint can retain verified TLS by setting `tls-server-name` to the existing certificate identity `kiac-<name>-control-plane`, while retaining the generated CA and client credentials. The generated kubeconfig still uses the node address; changing its endpoint is a separate client configuration step. See [connecting from a trusted LAN](https://saiyam1814.github.io/kiac/docs/networking.html#lan-api) for both distros.
 
 ## How it works
 

@@ -75,6 +75,19 @@ kiac-dev-worker-2        Ready    &lt;none&gt;          v1.37.0   192.168.64.4</
   </ul>
   <p>Pods use a flat pod network routed between nodes by the CNI: <code>10.244.0.0/16</code> on the kubeadm path (the CIDR kiac passes to <code>kubeadm init</code>), <code>10.42.0.0/16</code> on the <a href="k3s.html">k3s path</a>.</p>
 
+  <h2 id="lan-api">Connect to the API from a trusted LAN</h2>
+  <p>The VM address in the generated kubeconfig is meant for your Mac. To connect from a second machine you administer, publish the API port on an explicit Mac LAN address when creating an ordinary apple/container cluster. Do not leave the bind address empty (that binds every IPv4 interface) or forward this port from your internet router.</p>
+  <p>For a kubeadm lab, set <code>LAN_IP</code> to an IPv4 address assigned to the Mac on the trusted LAN, then run:</p>
+  <pre><code>kiac create cluster --name lan-lab \
+  --publish "${LAN_IP:?set LAN_IP to the Mac LAN address}:16443:6443"</code></pre>
+  <p>On the Mac, export a standalone copy with <a href="cli-reference.html#get-kubeconfig"><code>kiac get kubeconfig --name lan-lab</code></a>. Keep it private: it contains cluster-admin credentials. Transfer it securely to the trusted admin machine, not to other users. Leave the Mac’s lifecycle kubeconfig alone; resume writes the VM endpoint there.</p>
+  <p>On the second machine, set <code>LAN_IP</code> to the same Mac address. Use the exported file’s CA and client credentials, but connect to the published port and verify the kubeadm certificate against its existing control-plane name:</p>
+  <pre><code>kubectl --kubeconfig /path/to/private-client.yaml \
+  --server="https://${LAN_IP:?set LAN_IP to the Mac LAN address}:16443" \
+  --tls-server-name=kiac-lan-lab-control-plane get nodes</code></pre>
+  <p>For K3s instead, add <code>--distro k3s --k3s-controlplane-arg=--tls-san --k3s-controlplane-arg="$LAN_IP"</code> when creating the cluster. Then use the same client command <em>without</em> <code>--tls-server-name</code>: the certificate includes the LAN IP. Do not disable certificate verification in either case.</p>
+  <p>Repeat the client check after the Mac reboots and you run <code>kiac resume cluster --name lan-lab</code>. This verifies your mapping, firewall, and TLS setup rather than assuming a host-reachable VM is also reachable from the LAN. Thanks to Tim Vahlbrock for port publishing (<a href="https://github.com/saiyam1814/kiac/pull/61">#61</a>) and extra K3s arguments (<a href="https://github.com/saiyam1814/kiac/pull/64">#64</a>).</p>
+
   <h2 id="fast-slow">vmnet's fast path and slow path</h2>
   <p>One more vmnet fact shapes performance: <b>frames addressed to a VM's own IP are delivered fast; packets forwarded between VMs are not.</b> Traffic that has to be routed or NATed from one node VM to another crosses vmnet's forwarded path, which is dramatically slower for bulk transfers.</p>
   <p>kiac works with that grain everywhere:</p>
@@ -115,8 +128,11 @@ kiac create cluster --cni none                   <span class="c"># bring your ow
   <pre><code>kubectl expose deployment web --port=80 --type=LoadBalancer
 kubectl get svc web    <span class="c"># EXTERNAL-IP is one of your worker node IPs, assigned in ~2s</span>
 
-<span class="c"># the controller's logs, from inside the control-plane VM</span>
-kiac exec node kiac-dev-control-plane -- journalctl -u kiac-lb</code></pre>
+<span class="c"># ordinary apple/container cluster named dev: choose the command for your distro</span>
+<span class="c"># kubeadm:</span>
+container exec kiac-dev-control-plane journalctl -u kiac-lb --no-pager -n 100
+<span class="c"># K3s:</span>
+container exec kiac-dev-control-plane tail -n 100 /var/log/kiac-lb.log</code></pre>
   <p>On <a href="k3s.html">--distro k3s</a>, kiac disables k3s's bundled servicelb and uses the same kiac-lb controller. ServiceLB advertises every node IP, but vmnet large uploads only stay reliable when traffic enters a node that can terminate locally, so kiac-lb publishes one endpoint-local node IP instead.</p>
   <p>kiac also installs <b>kiac-edge-proxy</b> by default on every node. It is a tiny embedded node process that redirects externally-entering TCP for NodePorts and LoadBalancer service ports into a built-in original-destination TCP proxy, watches Services and EndpointSlices, then connects to a ready endpoint. If the endpoint is on another node, the first proxy hands the stream to that node's proxy so the final pod connection is local to the endpoint node. That avoids apple/container vmnet's TSO stall on large uploads from sibling VMs. Disable it only with <code>--no-edge-proxy</code>.</p>
   <p>Skip the LoadBalancer controller with <code>--no-lb</code> if you prefer NodePorts only. Note that <a href="gateway-api.html">--gateway</a> requires the LoadBalancer.</p>
