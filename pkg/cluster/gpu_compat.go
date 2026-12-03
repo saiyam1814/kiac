@@ -191,7 +191,7 @@ func (m *Manager) gpuClusterContext(name string) (string, string, error) {
 	if !ValidName(name) {
 		return "", "", fmt.Errorf("invalid cluster name %q", name)
 	}
-	infos, err := m.rt.List(prefix(name))
+	infos, err := m.Nodes(name)
 	if err != nil {
 		return "", "", err
 	}

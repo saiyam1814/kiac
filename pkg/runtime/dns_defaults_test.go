@@ -54,7 +54,7 @@ func TestParseDNSDefaultsRejectsInvalidWithoutLeaking(t *testing.T) {
 		`{"container":{"dns":{"nameservers":["1.1.1.1"]}}} {"password":"DO-NOT-DISCLOSE"}`,
 		`{"container":{"dns":{"domain":"` + strings.Repeat("x", 1025) + `"}}}`,
 		`{"container":{"dns":{"options":["` + strings.Repeat("x", 1025) + `"]}}}`,
-		`{"container":{},"other":"` + strings.Repeat("x", dnsDefaultsOutputLimit) + `"}`,
+		`{"container":{},"other":"` + strings.Repeat("x", privateOutputLimit) + `"}`,
 		`{"container":{"dns":{"options":[` + strings.Repeat(`"ndots:2",`, 32) + `"ndots:2"]}}}`,
 	} {
 		_, err := parseDNSDefaults([]byte(input))

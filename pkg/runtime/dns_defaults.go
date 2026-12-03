@@ -1,18 +1,13 @@
 package runtime
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net"
-	"os/exec"
 	"time"
 )
-
-const dnsDefaultsOutputLimit = 64 << 10
 
 // DNSDefaults contains only the resolver defaults relevant to new ordinary
 // apple/container nodes. It is not a guest resolver or a reachability check.
@@ -34,15 +29,8 @@ func (c *Client) DNSDefaults(timeout time.Duration) (DNSDefaults, error) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, c.Bin, "system", "property", "list", "--format", "json")
-	cmd.WaitDelay = pipeWaitDelay
-	out := &dnsDefaultsBuffer{cancel: cancel}
-	cmd.Stdout = out
-	// Configuration errors can quote arbitrary non-DNS values. Discard stderr
-	// rather than accidentally exposing them through CommandError diagnostics.
-	cmd.Stderr = io.Discard
-	err := cmd.Run()
-	if out.overflow {
+	data, err := c.readPrivateJSON(ctx, "system", "property", "list", "--format", "json")
+	if errors.Is(err, errPrivateOutputLimit) {
 		return DNSDefaults{}, errors.New("apple/container DNS defaults exceeded the 64 KiB diagnostic limit")
 	}
 	if ctx.Err() != nil {
@@ -51,26 +39,7 @@ func (c *Client) DNSDefaults(timeout time.Duration) (DNSDefaults, error) {
 	if err != nil {
 		return DNSDefaults{}, errors.New("cannot read apple/container DNS defaults; check that its service is running and system property list --format json is supported")
 	}
-	return parseDNSDefaults(out.buffer.Bytes())
-}
-
-// Bounded while the command runs, not merely after CombinedOutput returns.
-// Canceling also stops an unbounded writer that ignores a broken output pipe.
-type dnsDefaultsBuffer struct {
-	buffer   bytes.Buffer
-	cancel   context.CancelFunc
-	overflow bool
-}
-
-func (b *dnsDefaultsBuffer) Write(p []byte) (int, error) {
-	remaining := dnsDefaultsOutputLimit - b.buffer.Len()
-	if len(p) <= remaining {
-		return b.buffer.Write(p)
-	}
-	_, _ = b.buffer.Write(p[:remaining])
-	b.overflow = true
-	b.cancel()
-	return remaining, errors.New("DNS defaults output limit exceeded")
+	return parseDNSDefaults(data)
 }
 
 func parseDNSDefaults(data []byte) (DNSDefaults, error) {
@@ -88,7 +57,7 @@ func parseDNSDefaults(data []byte) (DNSDefaults, error) {
 			Domain *string `json:"domain"`
 		} `json:"dns"`
 	}
-	if len(data) > dnsDefaultsOutputLimit || json.Unmarshal(data, &config) != nil || config.Container == nil {
+	if len(data) > privateOutputLimit || json.Unmarshal(data, &config) != nil || config.Container == nil {
 		return DNSDefaults{}, invalid
 	}
 	var defaults DNSDefaults

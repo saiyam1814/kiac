@@ -46,7 +46,7 @@ func (m *Manager) GPUStatusForCluster(name string) (GPUStatus, error) {
 	if err != nil {
 		return GPUStatus{}, err
 	}
-	infos, err := m.rt.List(prefix(name))
+	infos, err := m.Nodes(name)
 	if err != nil {
 		return GPUStatus{}, err
 	}
