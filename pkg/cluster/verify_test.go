@@ -1,6 +1,8 @@
 package cluster
 
 import (
+	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -12,6 +14,18 @@ import (
 
 // Fakes answer instantly; the budget only has to outlast a loaded runner.
 const fakeVerificationTimeout = 10 * time.Second
+
+func TestCompactErrorKeepsDeadlineAndCancellation(t *testing.T) {
+	for _, cause := range []error{context.DeadlineExceeded, context.Canceled} {
+		for _, path := range []string{"container", strings.Repeat("long-install-path/", 30) + "container"} {
+			wrapped := fmt.Errorf("query GPU: %w", &runtime.CommandError{Tool: path, Args: []string{"exec"}, Err: cause})
+			got := compactError(wrapped)
+			if len(got) > 300 || strings.Count(got, cause.Error()) != 1 || !strings.Contains(got, "query GPU") {
+				t.Errorf("lost context or cause: %q", got)
+			}
+		}
+	}
+}
 
 func TestVerifyHealthyClusterData(t *testing.T) {
 	m := fakeVerificationManager(t)

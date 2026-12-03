@@ -1,6 +1,7 @@
 package cluster
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -77,7 +78,7 @@ func (m *Manager) Verify(name string, timeout time.Duration) (VerificationReport
 		timeout = 10 * time.Second
 	}
 
-	infos, err := m.rt.List(prefix(name))
+	infos, err := m.Nodes(name)
 	if err != nil {
 		finish()
 		return report, err
@@ -814,7 +815,15 @@ func compactError(err error) string {
 	if err == nil {
 		return ""
 	}
-	return compact(err.Error())
+	msg := compact(err.Error())
+	// Long executable paths and arguments can use all 300 bytes before
+	// CommandError prints the cause. Keep that cause visible to an operator.
+	for _, cause := range []error{context.DeadlineExceeded, context.Canceled} {
+		if errors.Is(err, cause) && !strings.Contains(msg, cause.Error()) {
+			return compact(cause.Error() + ": " + msg)
+		}
+	}
+	return msg
 }
 
 func compact(s string) string {

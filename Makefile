@@ -10,7 +10,7 @@ GPU_PROBE_ASSET := pkg/cluster/assets/kiac-vulkan-probe-linux-arm64.gz
 GPU_AGENT_LDFLAGS := -s -w -buildid=
 ASSET_GZIP := go run ./internal/cmd/asset-gzip
 
-.PHONY: build edge-proxy-asset edge-proxy-check gpu-agent-asset gpu-agent-check gpu-agent-test gpu-agent-tidy-check install test test-race lint fmt-check tidy-check ci runtime-smoke clean
+.PHONY: build edge-proxy-asset edge-proxy-check gpu-agent-asset gpu-agent-check gpu-agent-test gpu-agent-tidy-check install test test-race lint fmt-check tidy-check ci runtime-smoke make-gates-test clean
 
 build: edge-proxy-asset gpu-agent-asset
 	go build -ldflags "$(LDFLAGS)" -o bin/kiac .
@@ -21,7 +21,7 @@ edge-proxy-asset:
 	$(ASSET_GZIP) $(EDGE_PROXY_BIN) $(EDGE_PROXY_ASSET)
 
 edge-proxy-check:
-	@tmp="$$(mktemp -d)"; trap 'rm -rf "$$tmp"' EXIT; \
+	@set -eu; tmp="$$(mktemp -d)"; trap 'rm -rf "$$tmp"' EXIT; \
 	CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -buildvcs=false -trimpath -ldflags "$(EDGE_PROXY_LDFLAGS)" -o "$$tmp/kiac-edge-proxy" ./cmd/kiac-edge-proxy; \
 	$(ASSET_GZIP) "$$tmp/kiac-edge-proxy" "$$tmp/kiac-edge-proxy.gz"; \
 	cmp -s "$$tmp/kiac-edge-proxy.gz" $(EDGE_PROXY_ASSET) || { \
@@ -36,7 +36,7 @@ gpu-agent-asset:
 	$(ASSET_GZIP) $(GPU_PROBE_BIN) $(GPU_PROBE_ASSET)
 
 gpu-agent-check:
-	@tmp="$$(mktemp -d)"; trap 'rm -rf "$$tmp"' EXIT; \
+	@set -eu; tmp="$$(mktemp -d)"; trap 'rm -rf "$$tmp"' EXIT; \
 	CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go -C internal/gpudriver build -buildvcs=false -trimpath -ldflags "$(GPU_AGENT_LDFLAGS)" -o "$$tmp/kiac-gpu-agent" .; \
 	$(ASSET_GZIP) "$$tmp/kiac-gpu-agent" "$$tmp/kiac-gpu-agent.gz"; \
 	cmp -s "$$tmp/kiac-gpu-agent.gz" $(GPU_AGENT_ASSET) || { \
@@ -53,7 +53,7 @@ gpu-agent-test:
 	go -C internal/gpudriver vet ./...
 
 gpu-agent-tidy-check:
-	@before="$$(cksum internal/gpudriver/go.mod internal/gpudriver/go.sum)"; \
+	@set -eu; before="$$(cksum internal/gpudriver/go.mod internal/gpudriver/go.sum)"; \
 	go -C internal/gpudriver mod tidy; \
 	after="$$(cksum internal/gpudriver/go.mod internal/gpudriver/go.sum)"; \
 	if [ "$$before" != "$$after" ]; then echo "internal/gpudriver/go.mod or go.sum was not tidy"; exit 1; fi
@@ -75,12 +75,15 @@ fmt-check:
 	if [ -n "$$files" ]; then printf 'gofmt required:\n%s\n' "$$files"; exit 1; fi
 
 tidy-check:
-	@before="$$(cksum go.mod go.sum)"; \
+	@set -eu; before="$$(cksum go.mod go.sum)"; \
 	go mod tidy; \
 	after="$$(cksum go.mod go.sum)"; \
 	if [ "$$before" != "$$after" ]; then echo "go.mod or go.sum was not tidy"; exit 1; fi
 
-ci: fmt-check tidy-check gpu-agent-tidy-check edge-proxy-check gpu-agent-check gpu-agent-test lint test-race
+make-gates-test:
+	@sh test/make-gates.sh
+
+ci: make-gates-test fmt-check tidy-check gpu-agent-tidy-check edge-proxy-check gpu-agent-check gpu-agent-test lint test-race
 	go build ./...
 
 runtime-smoke: build

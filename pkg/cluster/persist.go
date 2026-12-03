@@ -32,7 +32,7 @@ func (m *Manager) Resume(name string, waitTimeout time.Duration) error {
 	if waitTimeout <= 0 {
 		waitTimeout = 5 * time.Minute
 	}
-	infos, err := m.rt.List(prefix(name))
+	infos, err := m.Nodes(name)
 	if err != nil {
 		return err
 	}

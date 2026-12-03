@@ -336,7 +336,7 @@ func isGPUNode(name string) bool {
 }
 
 func (m *Manager) ensureGPUClusterAbsent(name string) error {
-	infos, err := m.krunkit.List(prefix(name))
+	infos, err := listClusterNodes(m.krunkit, name)
 	if err != nil {
 		return err
 	}
@@ -344,7 +344,7 @@ func (m *Manager) ensureGPUClusterAbsent(name string) error {
 		return fmt.Errorf("cluster %q already exists; delete it first with: kiac delete cluster --name %s", name, name)
 	}
 	if m.container != nil && m.container.Available() {
-		if infos, err := m.container.List(prefix(name)); err == nil && len(infos) > 0 {
+		if infos, err := listClusterNodes(m.container, name); err == nil && len(infos) > 0 {
 			return fmt.Errorf("cluster %q already exists in apple/container; delete it first with: kiac delete cluster --name %s", name, name)
 		}
 	}

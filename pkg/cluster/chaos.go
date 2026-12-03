@@ -110,7 +110,7 @@ func (m *Manager) findNode(name, node string) ([]runtime.Info, string, error) {
 	if !ValidName(name) {
 		return nil, "", fmt.Errorf("invalid cluster name %q", name)
 	}
-	infos, err := m.rt.List(prefix(name))
+	infos, err := m.Nodes(name)
 	if err != nil {
 		return nil, "", err
 	}

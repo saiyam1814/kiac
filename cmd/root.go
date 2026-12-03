@@ -3,13 +3,22 @@
 package cmd
 
 import (
+	"runtime/debug"
+
 	"github.com/saiyam1814/kiac/pkg/ui"
 	"github.com/spf13/cobra"
 )
 
-// Version is overridden at release time via -ldflags; the default keeps
-// `go install` builds honest about which release line they track.
-var Version = "v0.1.0"
+// Version is set by release builds via -ldflags. An un-stamped Go install
+// uses the module version embedded by the Go toolchain instead.
+var Version string
+
+func versionFromBuildInfo(info *debug.BuildInfo) string {
+	if info != nil && info.Main.Version != "" {
+		return info.Main.Version
+	}
+	return "(devel)"
+}
 
 var rootCmd = &cobra.Command{
 	Use:   "kiac",
@@ -36,5 +45,9 @@ func Execute() error {
 }
 
 func init() {
+	if Version == "" {
+		info, _ := debug.ReadBuildInfo()
+		Version = versionFromBuildInfo(info)
+	}
 	rootCmd.AddCommand(createCmd, deleteCmd, getCmd, loadCmd, doctorCmd, gpuCmd, verifyCmd, supportCmd, versionCmd)
 }

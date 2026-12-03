@@ -134,8 +134,10 @@ kiac get clusters -o json    <span class="c"># machine-readable, always a JSON a
 
   <h2 id="get-kubeconfig">kiac get kubeconfig</h2>
   <p>Print a standalone kubeconfig for one cluster (context <code>kiac-&lt;name&gt;</code>) to stdout without touching <code>~/.kube/config</code>. It carries cluster-admin credentials, so keep the file private. The server is the control-plane VM's current address; after a host reboot, run <a href="#resume-cluster">kiac resume cluster</a> first.</p>
-  <pre><code>kiac get kubeconfig --name dev &gt; dev.kubeconfig
-KUBECONFIG=dev.kubeconfig kubectl get nodes</code></pre>
+  <pre><code>client_config=$(mktemp)    <span class="c"># new private file, mode 0600</span>
+kiac get kubeconfig --name dev &gt; "$client_config"
+kubectl --kubeconfig "$client_config" get nodes</code></pre>
+  <p>Remove the copy when you are finished. To isolate the cluster’s create, resume, and delete operations instead of exporting a copy, see <a href="getting-started.html#isolated-kubeconfig">the single-file lab example</a>.</p>
   <table>
     <tr><th>Flag</th><th>Default</th><th>Description</th></tr>
     <tr><td><code>--name</code></td><td><code>dev</code></td><td>cluster name</td></tr>

@@ -69,7 +69,7 @@ func (m *Manager) SupportBundle(name string, opts SupportBundleOptions) (Support
 	if err != nil {
 		return SupportBundleResult{}, err
 	}
-	infos, err := m.rt.List(prefix(name))
+	infos, err := m.Nodes(name)
 	if err != nil {
 		return SupportBundleResult{}, err
 	}
