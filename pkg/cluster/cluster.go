@@ -219,7 +219,7 @@ func (m *Manager) Create(cfg Config) error {
 			cfg.Name, cp, len(cp), maxNodeNameLen, maxNodeNameLen-len("kiac--control-plane"))
 	}
 
-	existing, err := m.rt.List(prefix(cfg.Name))
+	existing, err := m.Nodes(cfg.Name)
 	if err == nil && len(existing) > 0 {
 		return fmt.Errorf("cluster %q already exists; delete it first with: kiac delete cluster --name %s", cfg.Name, cfg.Name)
 	}
@@ -756,8 +756,8 @@ func (m *Manager) preflightIPv6Network(cfg Config) error {
 // cleanupOnFailure tears down half-created node VMs so a failed create
 // never leaves the host dirty. Errors are deliberately ignored.
 func (m *Manager) cleanupOnFailure(name string) {
-	infos, err := m.rt.List(prefix(name))
-	if err != nil {
+	infos, err := m.Nodes(name)
+	if err != nil || len(infos) == 0 {
 		return
 	}
 	var names []string
@@ -770,7 +770,7 @@ func (m *Manager) cleanupOnFailure(name string) {
 
 // Delete removes a cluster's node VMs and its kubeconfig entries.
 func (m *Manager) Delete(name string) error {
-	infos, err := m.rt.List(prefix(name))
+	infos, err := m.Nodes(name)
 	if err != nil {
 		return err
 	}
@@ -797,7 +797,7 @@ func (m *Manager) Delete(name string) error {
 
 // Kubeconfig renders a standalone kubeconfig for one cluster.
 func (m *Manager) Kubeconfig(name string) (string, error) {
-	infos, err := m.rt.List(prefix(name))
+	infos, err := m.Nodes(name)
 	if err != nil {
 		return "", err
 	}
@@ -805,8 +805,7 @@ func (m *Manager) Kubeconfig(name string) (string, error) {
 		return "", fmt.Errorf("no cluster named %q found", name)
 	}
 	cp := ControlPlane(name)
-	// Prefix queries also include clusters such as dev-extra when exporting
-	// dev. Only this cluster's exact control plane identifies its distro.
+	// A partial cluster can still have workers but no control plane.
 	var controlPlane *runtime.Info
 	for i := range infos {
 		if infos[i].Name == cp {
@@ -903,13 +902,30 @@ func (m *Manager) Clusters() ([]string, error) {
 
 // Nodes lists node containers for one cluster.
 func (m *Manager) Nodes(name string) ([]runtime.Info, error) {
-	return m.rt.List(prefix(name))
+	return listClusterNodes(m.rt, name)
+}
+
+// Backends accept a string prefix, not a cluster identity. Recognize only
+// canonical node names belonging to this exact cluster; keep partial clusters
+// (e.g. a surviving worker) discoverable for cleanup.
+func listClusterNodes(backend runtime.NodeBackend, name string) ([]runtime.Info, error) {
+	rows, err := backend.List(prefix(name))
+	if err != nil {
+		return nil, err
+	}
+	var nodes []runtime.Info
+	for _, row := range rows {
+		if owner, ok := clusterNameFromNode(row.Name); ok && owner == name {
+			nodes = append(nodes, row)
+		}
+	}
+	return nodes, nil
 }
 
 // LoadImages copies locally-built images into every node's containerd so
 // pods can use them without a registry, mirroring `kind load docker-image`.
 func (m *Manager) LoadImages(name string, images []string) error {
-	infos, err := m.rt.List(prefix(name))
+	infos, err := m.Nodes(name)
 	if err != nil {
 		return err
 	}

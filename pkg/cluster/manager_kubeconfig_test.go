@@ -132,7 +132,7 @@ func TestManagerKubeconfigRequiresExactControlPlane(t *testing.T) {
 		infos         []runtime.Info
 	}{
 		{name: "no cluster", wantErr: `no cluster named "dev" found`},
-		{name: "only overlapping cluster", infos: []runtime.Info{{Name: ControlPlane("dev-extra"), Distro: "k3s"}}, wantErr: "has no control-plane container"},
+		{name: "only overlapping cluster", infos: []runtime.Info{{Name: ControlPlane("dev-extra"), Distro: "k3s"}}, wantErr: `no cluster named "dev" found`},
 		{name: "only worker", infos: []runtime.Info{{Name: worker("dev", 1)}}, wantErr: "has no control-plane container"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

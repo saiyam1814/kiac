@@ -313,7 +313,7 @@ func (m *Manager) CreateK3s(cfg Config) error {
 		return fmt.Errorf("--ip-family ipv6 is not supported on --distro k3s yet (it needs pre-boot apiserver cert SANs the kubeadm path handles); use --distro kubeadm for IPv6-only, or --ip-family dual on k3s")
 	}
 
-	existing, err := m.rt.List(prefix(cfg.Name))
+	existing, err := m.Nodes(cfg.Name)
 	if err == nil && len(existing) > 0 {
 		return fmt.Errorf("cluster %q already exists; delete it first with: kiac delete cluster --name %s", cfg.Name, cfg.Name)
 	}

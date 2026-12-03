@@ -77,7 +77,7 @@ func (m *Manager) Verify(name string, timeout time.Duration) (VerificationReport
 		timeout = 10 * time.Second
 	}
 
-	infos, err := m.rt.List(prefix(name))
+	infos, err := m.Nodes(name)
 	if err != nil {
 		finish()
 		return report, err

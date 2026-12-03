@@ -65,6 +65,8 @@ kiac doctor --fix  <span class="c"># also starts the container system service if
 kiac doctor --dns  <span class="c"># also shows merged Apple runtime DNS defaults without changes</span></code></pre>
   <p>What <code>--fix</code> actually runs is <code>container system start</code>. You can run that yourself, and inspect the service with <code>container system status</code>. kiac also starts the service automatically during <code>create</code> preflight.</p>
 
+  <p>After an Apple runtime upgrade, run <code>kiac doctor runtime</code>. It compares the CLI and running API server versions from a single read-only status query. A version mismatch, a version below the ordinary-node minimum, or an unreadable status exits nonzero. If the CLI version is unexpected, <code>type -a container</code> shows whether another installation comes first on your shell path. Resolve the mismatch before using ordinary clusters: schedule any service restart around running VMs. This command does not start services, install packages, or certify an untested runtime. It is not a check of the krunkit GPU backend.</p>
+
   <h2 id="cluster-exists">"cluster already exists"</h2>
   <pre><code><span class="o">Error: cluster "dev" already exists; delete it first with: kiac delete cluster --name dev</span></code></pre>
   <p>Node VMs from a previous create (even stopped ones) still carry the cluster's name. If you want the old cluster back, resume it; if not, delete and recreate:</p>

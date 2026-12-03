@@ -114,7 +114,7 @@ func TestStatsCommandDeadlineAndOutputBounds(t *testing.T) {
 	if time.Since(start) > 2*time.Second {
 		t.Fatal("stats command ignored deadline")
 	}
-	b := &statsOutput{remaining: 5}
+	b := &limitedCommandOutput{remaining: 5}
 	if n, err := b.Write([]byte("123456789")); n != 5 || !errors.Is(err, io.ErrShortBuffer) || b.buffer.Len() != 5 || !b.overflow {
 		t.Fatalf("output bound failed: n=%d err=%v len=%d overflow=%v", n, err, b.buffer.Len(), b.overflow)
 	}

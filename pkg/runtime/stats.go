@@ -1,11 +1,9 @@
 package runtime
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
-	"io"
 	"math"
 	"os/exec"
 	"time"
@@ -132,8 +130,8 @@ func (c *Client) statsCommand(ctx context.Context, args ...string) ([]byte, erro
 	defer cancel()
 	cmd := exec.CommandContext(ctx, c.Bin, args...)
 	cmd.WaitDelay = pipeWaitDelay
-	stdout := &statsOutput{remaining: 1 << 20, cancel: cancel}
-	stderr := &statsOutput{remaining: 8 << 10, cancel: cancel}
+	stdout := &limitedCommandOutput{remaining: 1 << 20, cancel: cancel}
+	stderr := &limitedCommandOutput{remaining: 8 << 10, cancel: cancel}
 	cmd.Stdout, cmd.Stderr = stdout, stderr
 	err := cmd.Run()
 	if stdout.overflow || stderr.overflow {
@@ -146,27 +144,4 @@ func (c *Client) statsCommand(ctx context.Context, args ...string) ([]byte, erro
 		return nil, fmt.Errorf("container stats command failed: %w", err)
 	}
 	return stdout.buffer.Bytes(), nil
-}
-
-type statsOutput struct {
-	// Do not embed bytes.Buffer: its promoted ReadFrom would let io.Copy
-	// bypass Write, defeating these limits when os/exec drains the pipes.
-	buffer    bytes.Buffer
-	remaining int
-	overflow  bool
-	cancel    context.CancelFunc
-}
-
-func (b *statsOutput) Write(p []byte) (int, error) {
-	if len(p) > b.remaining {
-		n, _ := b.buffer.Write(p[:b.remaining])
-		b.remaining = 0
-		b.overflow = true
-		if b.cancel != nil {
-			b.cancel()
-		}
-		return n, io.ErrShortBuffer
-	}
-	b.remaining -= len(p)
-	return b.buffer.Write(p)
 }
