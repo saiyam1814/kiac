@@ -1,0 +1,56 @@
+name: Artifact freshness
+
+on:
+  schedule:
+    - cron: '23 6 * * 1'
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Update the single tracking issue (off for a dry run)
+        type: boolean
+        default: false
+  pull_request:
+    paths:
+      - '.github/workflows/artifact-freshness.yml'
+      - 'scripts/artifact_freshness*'
+      - 'scripts/test_artifact_freshness.py'
+      - 'pkg/cluster/versions.go'
+      - 'pkg/cluster/cniplugins.go'
+
+permissions:
+  contents: read
+
+jobs:
+  fixtures:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 -B -m unittest discover -s scripts -p test_artifact_freshness.py
+
+  audit:
+    if: github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    needs: fixtures
+    concurrency:
+      group: artifact-freshness-issue
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      issues: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Audit public upstream metadata
+        run: |
+          python3 -B scripts/artifact_freshness.py > "$RUNNER_TEMP/artifact-report.md"
+          cat "$RUNNER_TEMP/artifact-report.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Update tracking issue
+        if: github.event_name == 'schedule' || inputs.publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/artifact_freshness_issue.sh "$RUNNER_TEMP/artifact-report.md"
