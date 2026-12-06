@@ -79,7 +79,7 @@ CONFIG_XDP_SOCKETS_DIAG=y
 
 # --- Cilium tunneling and routing -------------------------------------
 # Consumer: Cilium default pod-to-pod tunneling; also flannel's vxlan
-# backend and Calico's VXLAN cross-subnet mode.
+# backend and Calico's VXLAN encapsulation.
 CONFIG_VXLAN=y
 CONFIG_GENEVE=y
 CONFIG_FIB_RULES=y
@@ -120,9 +120,15 @@ CONFIG_MACVLAN=y
 CONFIG_IPVLAN=y
 
 # --- Calico ipsets -------------------------------------------------------
-# Consumer: Calico felix programs hash:ip, hash:net and hash:ip,port,net
-# ipsets for policy; only hash:ip is required by Cilium above.
+# Consumer: Calico felix in iptables mode creates hash:ip, hash:net and
+# hash:ip,port ipsets; hash:ip is enabled in the Cilium section above.
+# hash:ip,port backs named-port rules and Service rules, including the
+# operator's own calico-system policy for the kubernetes Service. Without
+# it felix panics in a loop on any node that hosts a pod those rules
+# select. Felix does not use hash:ip,port,net; it stays enabled so the
+# full kernel does not lose a set type it already ships.
 CONFIG_IP_SET_HASH_NET=y
+CONFIG_IP_SET_HASH_IPPORT=y
 CONFIG_IP_SET_HASH_IPPORTNET=y
 
 # --- Legacy iptables compatibility -------------------------------------
