@@ -14,7 +14,7 @@ kiac create cluster --kernel /absolute/path/to/Image --cni none
 ```
 
 `full` downloads KIAC's published Linux 6.18.56 ARM64 kernel (about 38 MiB)
-from the `kernel-v6.18.56-full` release into `~/.kiac/kernels/`.
+from the `kernel-v6.18.56-full-r2` release into `~/.kiac/kernels/`.
 `pkg/cluster/kernel.go` pins its SHA256 and verifies downloads and cache
 hits. An explicit local path selects the user's kernel image instead.
 Selection is stored with the cluster and passed to the runtime at node

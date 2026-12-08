@@ -39,7 +39,7 @@ release assets). The job:
 ## Using a built kernel
 
 `ResolveKernel` in `pkg/cluster/kernel.go` maps the name `full` to the
-published `kernel-v6.18.56-full` release (about 38 MiB), downloads its ARM64
+published `kernel-v6.18.56-full-r2` release (about 38 MiB), downloads its ARM64
 boot Image once to `~/.kiac/kernels/`, and verifies
 its sha256 against the checksum pinned in `kernelAssets` on download
 and on every cache hit. New kernel releases must update that pin after
