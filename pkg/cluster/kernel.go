@@ -30,9 +30,11 @@ var kernelAssets = map[string]kernelAsset{
 	// br_netfilter, BPF JIT + BTF, WireGuard) on top of Apple's base
 	// config; see kernel/config-full.
 	"full": {
-		URL:    "https://github.com/saiyam1814/kiac/releases/download/kernel-v6.18.56-full/kiac-kernel-6.18.56-full",
-		SHA256: "e5cb669fc715979e39a15f462983c932ae60317ad2f0261a0999bdc6cd5b5a64",
-		File:   "kiac-kernel-6.18.56-full",
+		URL:    "https://github.com/saiyam1814/kiac/releases/download/kernel-v6.18.56-full-r2/kiac-kernel-6.18.56-full",
+		SHA256: "34a31c1719eb8b120f406dcf23ec3f90f22c5da60be163b572fd42ad4a50e2e1",
+		// File names the cache entry after the release, not the asset,
+		// so a kiac build pinned to the earlier release keeps its own copy.
+		File: "kiac-kernel-6.18.56-full-r2",
 	},
 }
 
