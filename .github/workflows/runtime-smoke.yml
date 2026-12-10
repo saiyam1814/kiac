@@ -30,6 +30,7 @@ on:
           - k3s
           - dual
           - flannel
+          - calico
           - gpu
           - full
 
@@ -130,7 +131,7 @@ jobs:
             *) profile=quick ;;
           esac
           case "${profile}" in
-            quick|kubeadm|k3s|dual|flannel|gpu|full) ;;
+            quick|kubeadm|k3s|dual|flannel|calico|gpu|full) ;;
             *) echo "invalid runtime profile" >&2; exit 1 ;;
           esac
           echo "profile=${profile}" >> "${GITHUB_OUTPUT}"

@@ -213,6 +213,69 @@ test_observability() {
     "http://$(url_host "${grafana_ip}"):3000/api/health" >/dev/null
 }
 
+wget_result() {
+  local out
+  out=$(k -n kiac-e2e exec "$1" -- sh -c 'wget -q -T 3 -O /dev/null "$1"; echo "rc=$?"' sh "$2") || return 1
+  case "${out}" in
+    rc=0) printf allowed ;;
+    rc=*) printf blocked ;;
+  esac
+}
+
+expect_wget() {
+  [[ "$(wget_result "$1" "$2")" == "$3" ]]
+}
+
+assert_tigera_status_available() {
+  local names want
+  names=$(k get tigerastatus -o jsonpath='{range .items[*]}{.metadata.name}{" "}{end}')
+  for want in apiserver calico goldmane ippools tiers whisker; do
+    [[ " ${names} " == *" ${want} "* ]] || {
+      printf 'TigeraStatus %s missing (have: %s)\n' "${want}" "${names}" >&2
+      return 1
+    }
+  done
+  k wait --for=condition=Available tigerastatus --all --timeout=300s
+}
+
+test_calico() {
+  local sender=$1
+  assert_tigera_status_available
+  container exec "${sender}" ip -d link show vxlan.calico | grep -q 'vxlan id'
+
+  k -n kiac-e2e run policy-client --image=docker.io/library/busybox:1.37.0 --restart=Never \
+    --overrides="{\"apiVersion\":\"v1\",\"spec\":{\"nodeSelector\":{\"kubernetes.io/hostname\":\"${sender}\"}}}" \
+    -- sleep 86400
+  # The busybox pull can queue behind Calico's own image pulls on a slow link.
+  k -n kiac-e2e wait --for=condition=Ready pod/policy-client --timeout=600s
+  local pod_ip service_url pod_url
+  pod_ip=$(k -n kiac-e2e get pod "${TRAFFIC_POD}" -o jsonpath='{.status.podIP}')
+  service_url=http://upload-server.kiac-e2e.svc.cluster.local:8080/healthz
+  pod_url="http://${pod_ip}:8080/healthz"
+  retry 20 1 expect_wget policy-client "${service_url}" allowed
+  retry 20 1 expect_wget policy-client "${pod_url}" allowed
+  retry 20 1 expect_wget "${TRAFFIC_POD}" "${service_url}" allowed
+
+  k apply -f "${ROOT}/test/e2e/network-policy-default-deny.yaml"
+  retry 30 1 expect_wget policy-client "${service_url}" blocked
+  expect_wget policy-client "${pod_url}" blocked
+  k delete -f "${ROOT}/test/e2e/network-policy-default-deny.yaml" --wait=true
+  retry 30 1 expect_wget policy-client "${service_url}" allowed
+
+  k apply -f "${ROOT}/test/e2e/network-policy-default-deny.yaml"
+  retry 30 1 expect_wget policy-client "${pod_url}" blocked
+  k apply -f "${ROOT}/test/e2e/network-policy-named-port.yaml"
+  retry 30 1 expect_wget policy-client "${pod_url}" allowed || {
+    printf 'NetworkPolicy allowing named port http did not admit %s\n' "${pod_url}" >&2
+    return 1
+  }
+  k delete -f "${ROOT}/test/e2e/network-policy-named-port.yaml" \
+    -f "${ROOT}/test/e2e/network-policy-default-deny.yaml" --wait=true
+  retry 30 1 expect_wget policy-client "${service_url}" allowed
+  k -n kiac-e2e delete pod policy-client --wait=false
+  "${KIAC_BIN}" verify cluster --name "${CURRENT_CLUSTER}"
+}
+
 assert_k3s_node_addresses() {
   local node vm_ip internal_ips kindnet_ip node_exporter_ip saved_url live_url
   local cp="kiac-${CURRENT_CLUSTER}-control-plane"
@@ -260,8 +323,8 @@ run_cluster() {
   local workers=$4
   local features=$5
   local restart=$6
-  # Optional 7th arg selects a non-default CNI; cilium and flannel need
-  # the full kernel, which create resolves (and caches) via --kernel full.
+  # Optional 7th arg selects a non-default CNI; cilium, flannel, and calico
+  # need the full kernel, which create resolves (and caches) via --kernel full.
   local cni=${7:-}
   local name="${KIAC_E2E_PREFIX}-${label}"
   local cp="kiac-${name}-control-plane"
@@ -283,7 +346,12 @@ run_cluster() {
   done
   printf '%s\n' "${name}" >> "${KIAC_E2E_STATE_FILE}"
 
-  local create=(create cluster --name "${name}" --distro "${distro}" --workers "${workers}" --ip-family "${family}" --wait 8m
+  # Calico's first install pulls every image from quay.io on each node.
+  local create_wait=8m
+  if [[ "${cni}" == calico ]]; then
+    create_wait=15m
+  fi
+  local create=(create cluster --name "${name}" --distro "${distro}" --workers "${workers}" --ip-family "${family}" --wait "${create_wait}"
     --mount "type=bind,source=${mount_dir},target=/kiac-e2e-host")
   if [[ -n "${cni}" ]]; then
     create+=(--cni "${cni}" --kernel full)
@@ -375,6 +443,10 @@ run_cluster() {
   lb_ip=$(k -n kiac-e2e get svc upload-server -o jsonpath='{.status.loadBalancer.ingress[0].ip}')
   retry 20 2 curl --noproxy '*' -gfsS --max-time 10 \
     "http://$(url_host "${lb_ip}"):8080/healthz" >/dev/null
+
+  if [[ "${cni}" == calico ]]; then
+    test_calico "${sender}"
+  fi
 
   if [[ "${features}" == true ]]; then
     test_gateway
@@ -475,15 +547,19 @@ case "${PROFILE}" in
   flannel)
     run_cluster fl kubeadm ipv4 3 true true flannel
     ;;
+  calico)
+    run_cluster cal kubeadm ipv4 3 true true calico
+    ;;
   full)
     run_cluster ka kubeadm ipv4 3 true true
     run_cluster k3 k3s ipv4 3 true true
     run_cluster kad kubeadm dual 3 true false
     run_cluster k3d k3s dual 3 true false
     run_cluster fl kubeadm ipv4 3 true true flannel
+    run_cluster cal kubeadm ipv4 3 true true calico
     ;;
   *)
-    printf 'unknown runtime profile %q (quick, kubeadm, k3s, dual, flannel, full)\n' "${PROFILE}" >&2
+    printf 'unknown runtime profile %q (quick, kubeadm, k3s, dual, flannel, calico, full)\n' "${PROFILE}" >&2
     exit 2
     ;;
 esac

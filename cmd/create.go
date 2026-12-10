@@ -40,6 +40,7 @@ var createClusterCmd = &cobra.Command{
 		// Merge, so a config-file value can still override it when the flag
 		// was not set on the command line.
 		createCfg.IPFamily = cluster.IPFamily(createIPFamily)
+		waitSet := cmd.Flags().Changed("wait")
 		if createConfigFile != "" {
 			fc, err := cluster.LoadConfigFile(createConfigFile)
 			if err != nil {
@@ -48,6 +49,10 @@ var createClusterCmd = &cobra.Command{
 			if err := fc.Merge(&createCfg, &selectedDistro, &selectedK8sVersion, cmd.Flags().Changed); err != nil {
 				return err
 			}
+			waitSet = waitSet || fc.Wait != ""
+		}
+		if !waitSet && createCfg.CNI == "calico" {
+			createCfg.WaitTimeout = cluster.CalicoDefaultWait
 		}
 		if createCfg.WaitTimeout <= 0 {
 			return fmt.Errorf("--wait must be > 0")
@@ -213,7 +218,7 @@ func init() {
 	f.StringVar(&createDistro, "distro", "kubeadm",
 		"Kubernetes distribution: kubeadm or k3s (ordinary nodes use OCI images; GPU clusters provision Fedora VMs)")
 	f.StringVar(&createCfg.Image, "image", "", "node image (overrides --k8s-version)")
-	f.StringVar(&createCfg.CNI, "cni", "kindnet", "kubeadm pod network: kindnet, cilium (ordinary clusters need --kernel full), flannel (needs --kernel full), or none (bring your own)")
+	f.StringVar(&createCfg.CNI, "cni", "kindnet", "kubeadm pod network: kindnet, cilium (ordinary clusters need --kernel full), flannel or calico (need --kernel full; IPv4 only), or none (bring your own)")
 	f.StringVar(&createIPFamily, "ip-family", "ipv4", "IP family for pods, Services, and nodes: ipv4, dual (IPv4-primary + IPv6), or ipv6 (IPv6-primary; needs the full kernel, auto-selected)")
 	f.StringVar(&createKernel, "kernel", "", "custom node kernel: 'full' (downloads the published kiac kernel with VXLAN/eBPF/br_netfilter) or a path to a kernel Image")
 	f.StringSliceVar(&createCfg.DNS, "dns", nil, "nameserver IPs for the node VMs, repeatable up to 3; replaces runtime nameservers only (domain, search domains and options remain inherited on apple/container)")
@@ -232,6 +237,6 @@ func init() {
 	f.BoolVar(&createCfg.NoEdgeProxy, "no-edge-proxy", false, "skip the node-local edge proxy that fixes large TCP uploads through NodePorts and LoadBalancers")
 	f.BoolVar(&createCfg.Observability, "observability", false, "install Prometheus + Grafana + node-exporter, Grafana on a LoadBalancer IP")
 	f.BoolVar(&createCfg.Gateway, "gateway", false, "install Gateway API CRDs + Traefik with a ready-to-use GatewayClass and Gateway")
-	f.DurationVar(&createCfg.WaitTimeout, "wait", 5*time.Minute, "timeout for readiness and CNI steps; GPU package setup uses at least 10m")
+	f.DurationVar(&createCfg.WaitTimeout, "wait", 5*time.Minute, "timeout for readiness and CNI steps (default 15m with --cni calico); GPU package setup uses at least 10m")
 	createCmd.AddCommand(createClusterCmd)
 }

@@ -41,11 +41,17 @@ checks that neither owned node VM remains. For a focused rerun, set
 
 `quick` runs both IPv4 distros. `dual` runs both dual-stack distros,
 `flannel` runs a kubeadm IPv4 cluster with `--cni flannel --kernel full`,
-and `full` runs all five clusters. Every IPv4 profile creates one control
-plane and three workers, enables Gateway API and observability, sends an
-exactly verified 1 MiB upload from worker 1 through worker 3 to a pod on
-worker 2, rejects an unauthenticated tunnel, checks the proxy's limited
-RBAC, and stops and starts worker 1. Test clusters and their isolated
+`calico` runs one with `--cni calico --kernel full`, and `full` runs all
+six clusters. The calico profile also waits for every TigeraStatus to be
+Available, has the server pod call its own Service, and checks
+NetworkPolicy from worker 1 to the server on worker 2. A default-deny
+policy must block it and a policy allowing the named port `http` must
+admit it again. A probe counts as blocked only when `kubectl exec`
+succeeds and `wget` fails. Every IPv4 profile creates one control plane and three workers, enables
+Gateway API and observability, sends an exactly verified 1 MiB upload
+from worker 1 through worker 3 to a pod on worker 2, rejects an
+unauthenticated tunnel, checks the proxy's limited RBAC, and stops and
+starts worker 1. Test clusters and their isolated
 kubeconfig are removed on success, failure, interrupt, or CI cancellation.
 For local failure analysis, set `KIAC_E2E_KEEP_ON_FAILURE=true`; the
 failure report prints the exact delete command for the retained cluster.

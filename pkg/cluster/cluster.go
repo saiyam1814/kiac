@@ -585,8 +585,8 @@ func (m *Manager) waitNodeIPv6(node string, timeout time.Duration) (string, erro
 func ValidateCNI(cfg Config) error { return validateCNI(cfg) }
 
 // validateCNI rejects a --cni selection Create cannot honor, before any
-// VM boots: an unknown name, calico (not wired up), or cilium/flannel
-// without their prerequisites. installCNI re-checks the same cases so
+// VM boots: an unknown name, or cilium, flannel, or calico without
+// their prerequisites. installCNI re-checks the same cases so
 // the invariant also holds for direct callers.
 func validateCNI(cfg Config) error {
 	switch cfg.CNI {
@@ -600,22 +600,21 @@ func validateCNI(cfg Config) error {
 			return fmt.Errorf("--cni cilium drives the official installer, which is not on PATH; install it with: brew install cilium-cli")
 		}
 		return nil
-	case "flannel":
+	case "flannel", "calico":
 		if cfg.Kernel == "" {
-			return fmt.Errorf("--cni flannel needs the full node kernel: add --kernel full (or a --kernel path)")
+			return fmt.Errorf("--cni %s needs the full node kernel: add --kernel full (or a --kernel path)", cfg.CNI)
 		}
 		return nil
-	case "calico":
-		return fmt.Errorf("calico is not bundled; use --cni cilium or --cni flannel with --kernel full, or --cni none to bring your own on a compatible kernel")
 	default:
-		return fmt.Errorf("unknown --cni %q (supported: kindnet, cilium, flannel, none)", cfg.CNI)
+		return fmt.Errorf("unknown --cni %q (supported: kindnet, cilium, flannel, calico, none)", cfg.CNI)
 	}
 }
 
 // installCNI applies the selected pod network. kindnet ships inside the
 // node image; cilium requires the full custom kernel (--kernel full)
 // and the cilium CLI on the host; flannel applies the embedded upstream
-// manifest on the full kernel with no host CLI; "none" skips
+// manifest on the full kernel with no host CLI; calico applies the
+// embedded Tigera operator install on the full kernel; "none" skips
 // installation for other BYO CNIs.
 func (m *Manager) installCNI(cp string, cfg Config) error {
 	switch cfg.CNI {
@@ -631,12 +630,12 @@ func (m *Manager) installCNI(cp string, cfg Config) error {
 	case "flannel":
 		return m.installFlannel(cp, cfg)
 	case "calico":
-		return fmt.Errorf("calico is not bundled; use --cni cilium or --cni flannel with --kernel full, or --cni none to bring your own on a compatible kernel")
+		return m.installCalico(cp, cfg)
 	case "none":
 		ui.Infof("skipping CNI: install your own before nodes go Ready; verify the configured kernel supports its requirements")
 		return nil
 	default:
-		return fmt.Errorf("unknown --cni %q (supported: kindnet, cilium, flannel, none)", cfg.CNI)
+		return fmt.Errorf("unknown --cni %q (supported: kindnet, cilium, flannel, calico, none)", cfg.CNI)
 	}
 }
 
@@ -729,8 +728,8 @@ func validateIPFamily(cfg Config) error {
 	if cfg.CNI == "cilium" {
 		return fmt.Errorf("--ip-family %s does not support --cni cilium yet: Cilium's installer and IPAM are not wired for dual-stack CIDRs", cfg.family())
 	}
-	if cfg.CNI == "flannel" {
-		return fmt.Errorf("--ip-family %s does not support --cni flannel yet: kiac's flannel install is IPv4-only for now", cfg.family())
+	if cfg.CNI == "flannel" || cfg.CNI == "calico" {
+		return fmt.Errorf("--ip-family %s does not support --cni %s yet: kiac's %s install is IPv4-only for now", cfg.family(), cfg.CNI, cfg.CNI)
 	}
 	return nil
 }

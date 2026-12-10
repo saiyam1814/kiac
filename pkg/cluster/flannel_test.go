@@ -118,13 +118,11 @@ func TestInstallCNIRejectsFlannelWithoutKernel(t *testing.T) {
 	}
 }
 
-func TestInstallCNIErrorsNameFlannel(t *testing.T) {
-	m := NewManager()
-	if err := m.installCNI("cp", Config{CNI: "calico"}); err == nil || !strings.Contains(err.Error(), "flannel") {
-		t.Fatalf("calico rejection should point at flannel as an option, got: %v", err)
-	}
-	if err := m.installCNI("cp", Config{CNI: "wat"}); err == nil || !strings.Contains(err.Error(), "flannel") {
-		t.Fatalf("unknown-CNI error should list flannel as supported, got: %v", err)
+func TestInstallCNIRejectsUnknownCNI(t *testing.T) {
+	err := NewManager().installCNI("cp", Config{CNI: "wat"})
+	want := `unknown --cni "wat" (supported: kindnet, cilium, flannel, calico, none)`
+	if err == nil || err.Error() != want {
+		t.Fatalf("installCNI(wat) = %v, want %q", err, want)
 	}
 }
 
@@ -194,8 +192,8 @@ func TestWaitFlannelReadyBoundsStuckRollout(t *testing.T) {
 	// The fake's sleep is a child of sh, so after the deadline kills sh
 	// the orphan holds the pipe until runtime's pipeWaitDelay (500ms)
 	// releases it; the 2s slack covers that plus process spawn.
-	if elapsed < wait || elapsed > wait+flannelRolloutGrace+2*time.Second {
-		t.Fatalf("waitFlannelReady returned after %s, want about %s (+grace %s)", elapsed, wait, flannelRolloutGrace)
+	if elapsed < wait || elapsed > wait+cniExecGrace+2*time.Second {
+		t.Fatalf("waitFlannelReady returned after %s, want about %s (+grace %s)", elapsed, wait, cniExecGrace)
 	}
 	for _, want := range []string{"did not become ready within 1s", "Init:ImagePullBackOff", "Failed to pull image", "vxlan device already exists"} {
 		if !strings.Contains(err.Error(), want) {
@@ -208,9 +206,9 @@ func TestWaitFlannelReadyBoundsDiagnostics(t *testing.T) {
 	// The diagnostic pass has its own small budget: a wedged API server
 	// after a failed rollout must not turn the failure into a hang, and
 	// the pod listing gathered before the budget ran out must survive.
-	saved := flannelDiagnosticBudget
-	flannelDiagnosticBudget = 500 * time.Millisecond
-	defer func() { flannelDiagnosticBudget = saved }()
+	saved := cniDiagnosticBudget
+	cniDiagnosticBudget = 500 * time.Millisecond
+	defer func() { cniDiagnosticBudget = saved }()
 
 	m := fakeFlannelContainer(t)
 	t.Setenv("KIAC_TEST_ROLLOUT_FAIL", "1")
@@ -222,8 +220,8 @@ func TestWaitFlannelReadyBoundsDiagnostics(t *testing.T) {
 	if err == nil {
 		t.Fatal("waitFlannelReady returned success for a failed rollout")
 	}
-	if elapsed > flannelDiagnosticBudget+2*time.Second {
-		t.Fatalf("diagnostics took %s, want them bounded by %s", elapsed, flannelDiagnosticBudget)
+	if elapsed > cniDiagnosticBudget+2*time.Second {
+		t.Fatalf("diagnostics took %s, want them bounded by %s", elapsed, cniDiagnosticBudget)
 	}
 	msg := err.Error()
 	if !strings.Contains(msg, "Init:ImagePullBackOff") {
@@ -302,8 +300,8 @@ func TestWaitFlannelReadyBoundsEveryCommand(t *testing.T) {
 		t.Fatalf("got %d commands, want rollout + 3 diagnostics: %+v", len(calls), calls)
 	}
 	rollout := calls[0]
-	if rollout.timeout != wait+flannelRolloutGrace {
-		t.Errorf("rollout exec bound = %s, want --wait %s + grace %s", rollout.timeout, wait, flannelRolloutGrace)
+	if rollout.timeout != wait+cniExecGrace {
+		t.Errorf("rollout exec bound = %s, want --wait %s + grace %s", rollout.timeout, wait, cniExecGrace)
 	}
 	joined := strings.Join(rollout.args, " ")
 	for _, want := range []string{"--request-timeout=90s", "--timeout=90s", "rollout status daemonset/kube-flannel-ds"} {
@@ -312,8 +310,8 @@ func TestWaitFlannelReadyBoundsEveryCommand(t *testing.T) {
 		}
 	}
 	for _, c := range calls[1:] {
-		if c.timeout <= 0 || c.timeout > flannelDiagnosticBudget {
-			t.Errorf("diagnostic exec bound = %s, want within (0, %s]", c.timeout, flannelDiagnosticBudget)
+		if c.timeout <= 0 || c.timeout > cniDiagnosticBudget {
+			t.Errorf("diagnostic exec bound = %s, want within (0, %s]", c.timeout, cniDiagnosticBudget)
 		}
 		if !strings.Contains(strings.Join(c.args, " "), "--request-timeout=") {
 			t.Errorf("diagnostic command has no --request-timeout: %v", c.args)
@@ -346,7 +344,7 @@ func TestWaitFlannelReadyFloorsSubSecondBudget(t *testing.T) {
 	// The outer bound must be derived from the floored 1s kubectl gets,
 	// not the raw 200ms, or the grace is eaten by the rounding and the
 	// exec is killed before kubectl's own timer can fire.
-	if want := time.Second + flannelRolloutGrace; calls[0].timeout != want {
+	if want := time.Second + cniExecGrace; calls[0].timeout != want {
 		t.Fatalf("outer exec bound = %s, want %s", calls[0].timeout, want)
 	}
 }
@@ -364,7 +362,7 @@ func TestWaitFlannelReadyLargeBudgetFormatting(t *testing.T) {
 	if !strings.Contains(joined, "--timeout=86400s") || !strings.Contains(joined, "--request-timeout=86400s") {
 		t.Fatalf("large --wait formatted wrong: %s", joined)
 	}
-	if calls[0].timeout != 24*time.Hour+flannelRolloutGrace {
+	if calls[0].timeout != 24*time.Hour+cniExecGrace {
 		t.Fatalf("outer exec bound = %s", calls[0].timeout)
 	}
 }
@@ -394,7 +392,7 @@ func TestFlannelDiagnosticsSkipsAfterBudgetExhausted(t *testing.T) {
 		for _, want := range []string{
 			"pods:\nkube-flannel-ds-abc12   0/1   Init:ImagePullBackOff",
 			"recent events: failed: context deadline exceeded",
-			"logs: skipped, diagnostic budget of " + flannelDiagnosticBudget.String() + " exhausted",
+			"logs: skipped, diagnostic budget of " + cniDiagnosticBudget.String() + " exhausted",
 		} {
 			if !strings.Contains(diag, want) {
 				t.Errorf("diagnostics lack %q:\n%s", want, diag)
@@ -423,7 +421,8 @@ func TestValidateCNIFailsBeforeBoot(t *testing.T) {
 		{Config{CNI: "flannel", Kernel: "/k/Image"}, ""},
 		{Config{CNI: "flannel"}, "--kernel full"},
 		{Config{CNI: "cilium"}, "--kernel full"},
-		{Config{CNI: "calico", Kernel: "/k/Image"}, "--cni flannel"},
+		{Config{CNI: "calico", Kernel: "/k/Image"}, ""},
+		{Config{CNI: "calico"}, "--cni calico needs the full node kernel: add --kernel full (or a --kernel path)"},
 		{Config{CNI: "bogus"}, "unknown --cni"},
 		{Config{CNI: "kindnet; rm -rf /"}, "unknown --cni"},
 	}
@@ -795,7 +794,7 @@ func TestInstallFlannelBoundsEveryTransfer(t *testing.T) {
 				t.Errorf("%s received members %v, want only ./bridge", tr.node, tr.members)
 			}
 		}
-		if len(rt.execs) != 1 || rt.execs[0].timeout != max(wait, time.Second)+flannelRolloutGrace {
+		if len(rt.execs) != 1 || rt.execs[0].timeout != max(wait, time.Second)+cniExecGrace {
 			t.Errorf("--wait %s: rollout execs = %+v", wait, rt.execs)
 		}
 	}

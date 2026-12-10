@@ -14,7 +14,7 @@ var metricsServerManifest string
 // only host-reachable LoadBalancer addresses under vmnet are the node
 // IPs themselves and kube-proxy programs ingress IPs into iptables.
 
-// The Flannel manifest is embedded in flannel.go. Flannel and Cilium
-// require explicitly selected kernels because runtime upgrades can retain
-// older kernels without their prerequisites. Cilium uses its official CLI;
-// Calico is not bundled.
+// The Flannel manifest is embedded in flannel.go and the Calico operator
+// manifests in calico.go. Flannel, Calico, and Cilium require explicitly
+// selected kernels because runtime upgrades can retain older kernels
+// without their prerequisites. Cilium uses its official CLI.

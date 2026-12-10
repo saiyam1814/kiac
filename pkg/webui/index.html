@@ -275,6 +275,7 @@ async function loadMeta() {
     const cni = $('cni').value;
     const cil = !k3s && cni === 'cilium';
     const fl = !k3s && cni === 'flannel';
+    const cal = !k3s && cni === 'calico';
     $('cni').disabled = k3s;
     $('gpu-options').hidden = !gpu;
     const note = $('cni-note');
@@ -282,6 +283,7 @@ async function loadMeta() {
     else if (k3s) { note.textContent = 'Ordinary k3s clusters use kindnet; GPU k3s clusters use bundled Flannel. Local-path and metrics-server come bundled; kiac-lb handles LoadBalancers.'; note.style.display = 'block'; }
     else if (cil) { note.textContent = 'Cilium downloads the full node kernel once (~40MB) and needs the cilium CLI: brew install cilium-cli.'; note.style.display = 'block'; }
     else if (fl) { note.textContent = 'Flannel downloads the full node kernel once (~40MB); no host CLI is needed. IPv4 only for now.'; note.style.display = 'block'; }
+    else if (cal) { note.textContent = 'Calico downloads the full node kernel once (~40MB); no host CLI is needed. Enforces NetworkPolicy. IPv4 only for now.'; note.style.display = 'block'; }
     else { note.style.display = 'none'; }
   };
   $('distro').addEventListener('change', () => { syncVersions(true); syncForm(); });

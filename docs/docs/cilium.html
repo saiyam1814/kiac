@@ -74,7 +74,8 @@
   <h2 id="kernel">What --kernel full is</h2>
   <p>Node VMs normally boot the runtime's configured kernel. Older installations may still use the minimal 6.12.28 build; apple/container 1.7.1 recommends Kata's more capable 6.18.56 debug kernel. See <a href="networking.html#kernel">kernel versions and defaults</a>. <code>--kernel full</code> swaps in a kernel kiac builds in CI (<code>.github/workflows/kernel-build.yml</code>) from two pinned inputs: Apple's containerization base config and kiac's <code>kernel/config-full</code> fragment. On top of the base it enables:</p>
   <ul>
-    <li><b>VXLAN and Geneve</b>: overlay datapaths (Cilium's tunnel mode, flannel's vxlan backend).</li>
+    <li><b>VXLAN and Geneve</b>: overlay datapaths (Cilium's tunnel mode, flannel's and Calico's vxlan backends).</li>
+    <li><b>ipsets</b>: the <code>hash:ip</code>, <code>hash:net</code>, and <code>hash:ip,port</code> sets Calico's Felix programs for policy. Every Calico cluster needs <code>hash:ip,port</code>, not only for named ports (<a href="troubleshooting.html#calico-ipset">why</a>).</li>
     <li><b>br_netfilter and nf_tables</b>: bridged traffic steered through iptables/nftables, which bridge-based CNIs assume.</li>
     <li><b>BPF JIT and BTF</b>: the eBPF machinery Cilium's datapath loads.</li>
     <li><b>WireGuard</b> and <b>kprobes</b>: transparent encryption and the tracing hooks tools like Hubble and Tetragon build on.</li>
@@ -84,6 +85,7 @@
   <pre><code>kiac create cluster --kernel full                 <span class="c"># full kernel, default kindnet CNI</span>
 kiac create cluster --kernel full --cni cilium    <span class="c"># full kernel + Cilium</span>
 kiac create cluster --kernel full --cni flannel   <span class="c"># full kernel + upstream Flannel, no host CLI</span>
+kiac create cluster --kernel full --cni calico    <span class="c"># full kernel + Calico via the Tigera operator, no host CLI</span>
 kiac create cluster --kernel full --cni none      <span class="c"># full kernel, bring your own CNI</span></code></pre>
 
   <h2 id="performance">The performance story</h2>
@@ -148,7 +150,7 @@ kubectl delete networkpolicy deny-web</code></pre>
   <ul>
     <li>Both prerequisites are checked before any VM boots, so a missing <code>cilium</code> binary or kernel costs seconds, not minutes.</li>
     <li>The kernel cache lives at <code>~/.kiac/kernels/</code>; deleting it just triggers a fresh verified download next time.</li>
-    <li><code>--cni flannel</code> works on the same kernel: kiac embeds the upstream v0.28.9 manifest (VXLAN backend, no host CLI needed) and streams the <code>bridge</code> delegate plugin from its sha-verified archive into every node. <code>--cni calico</code> is not wired up yet and fails fast.</li>
+    <li><code>--cni flannel</code> works on the same kernel: kiac embeds the upstream v0.28.9 manifest (VXLAN backend, no host CLI needed) and streams the <code>bridge</code> delegate plugin from its sha-verified archive into every node. <code>--cni calico</code> also works on it: kiac applies the upstream v3.32.2 Tigera operator manifests embedded in the binary, with VXLAN on every hop and BGP off, and Calico enforces NetworkPolicy without a host CLI.</li>
     <li><code>--kernel</code> is CLI-only; <code>distro</code> is also available in the <a href="config-file.html">config file</a>.</li>
   </ul>
 

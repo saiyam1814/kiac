@@ -206,6 +206,12 @@ case "$*" in
       flannel-degraded) printf '{"status":{"desiredNumberScheduled":4,"numberReady":2}}\n' ;;
     esac
     ;;
+  *"get daemonset calico-node -n calico-system"*)
+    case "${KIAC_TEST_CNI:-}" in
+      calico) printf '{"status":{"desiredNumberScheduled":4,"numberReady":4}}\n' ;;
+      calico-degraded) printf '{"status":{"desiredNumberScheduled":4,"numberReady":3}}\n' ;;
+    esac
+    ;;
   *"get daemonset kindnet -n kube-system"*)
     if [ -n "${KIAC_TEST_KINDNET_ERR:-}" ]; then echo "Unable to connect to the server" >&2; exit 1; fi
     if [ "${KIAC_TEST_CNI:-}" = kindnet ]; then printf '{"status":{"desiredNumberScheduled":1,"numberReady":1}}\n'; fi
@@ -248,11 +254,14 @@ func TestVerifyReportsPodNetworkDaemonSet(t *testing.T) {
 		cni    string
 		want   VerificationStatus
 		detail string
+		hint   string
 	}{
-		{"flannel", VerificationPass, "flannel: 4/4 pods ready"},
-		{"flannel-degraded", VerificationFail, "flannel DaemonSet kube-flannel/kube-flannel-ds has 2/4 pods ready"},
-		{"kindnet", VerificationPass, "kindnet: 1/1 pods ready"},
-		{"", VerificationSkip, "no kindnet, cilium, or flannel DaemonSet"},
+		{"flannel", VerificationPass, "flannel: 4/4 pods ready", ""},
+		{"flannel-degraded", VerificationFail, "flannel DaemonSet kube-flannel/kube-flannel-ds has 2/4 pods ready", "kubectl -n kube-flannel get pods -l app=flannel -o wide"},
+		{"calico", VerificationPass, "calico: 4/4 pods ready", ""},
+		{"calico-degraded", VerificationFail, "calico DaemonSet calico-system/calico-node has 3/4 pods ready", "kubectl -n calico-system get pods -l k8s-app=calico-node -o wide"},
+		{"kindnet", VerificationPass, "kindnet: 1/1 pods ready", ""},
+		{"", VerificationSkip, "no kindnet, cilium, flannel, or calico DaemonSet", ""},
 	}
 	for _, tc := range cases {
 		t.Run("cni="+tc.cni, func(t *testing.T) {
@@ -269,8 +278,8 @@ func TestVerifyReportsPodNetworkDaemonSet(t *testing.T) {
 				if !strings.Contains(check.Detail, tc.detail) {
 					t.Fatalf("detail = %q, want %q", check.Detail, tc.detail)
 				}
-				if tc.want == VerificationFail && !strings.Contains(check.Hint, "kubectl -n kube-flannel get pods -l app=flannel") {
-					t.Fatalf("hint = %q, want the flannel pod listing", check.Hint)
+				if tc.want == VerificationFail && check.Hint != tc.hint {
+					t.Fatalf("hint = %q, want %q", check.Hint, tc.hint)
 				}
 			}
 		})
