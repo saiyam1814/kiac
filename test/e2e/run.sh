@@ -313,6 +313,13 @@ run_cluster() {
     return 1
   }
 
+  # This profile exercises the default, not an explicit --k8s-version.
+  # API/kubelet agreement alone lets a stale binary pass on an old default.
+  if [[ "${distro}" == k3s && "${api_version}" != v1.37.3+k3s1 ]]; then
+    printf 'default K3s version is %q, want v1.37.3+k3s1\n' "${api_version}" >&2
+    return 1
+  fi
+
   local default_sc
   default_sc=$(k get storageclass -o jsonpath='{.items[?(@.metadata.annotations.storageclass\.kubernetes\.io/is-default-class=="true")].metadata.name}')
   [[ -n "${default_sc}" ]] || {

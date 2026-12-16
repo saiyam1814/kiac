@@ -34,6 +34,7 @@ var k3sARM64Assets = map[string]k3sBinaryAsset{
 	"v1.35.8-k3s1":  {Release: "v1.35.8+k3s1", SHA256: "898476e008704289382377ef19946f23b511cf2678042cb5c8aef991e64f840a"},
 	"v1.36.4-k3s1":  {Release: "v1.36.4+k3s1", SHA256: "c920706346d5ad4e5cd3c7bf1bb09ce71ebe07fec829e513e40f1caf98aed8bb"},
 	"v1.37.0-k3s1":  {Release: "v1.37.0+k3s1", SHA256: "9bc2c128a597bf7c10ee45df844f2838251ba53806f7673d7fea24a6cb1b6a99"},
+	"v1.37.3-k3s1":  {Release: "v1.37.3+k3s1", SHA256: "7bbdc4f00188922273a26ab6309a9faa5ae197bd9665a2c30f9449a51693af84"},
 }
 
 type k3sGPUArtifacts struct {
