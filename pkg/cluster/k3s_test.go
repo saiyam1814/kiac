@@ -15,8 +15,8 @@ func TestResolveK3sImage(t *testing.T) {
 		want    string // substring of resolved image
 		wantErr bool
 	}{
-		{in: "1.37", want: "rancher/k3s:v1.37.0-k3s1@sha256:"},
-		{in: "v1.37", want: "rancher/k3s:v1.37.0-k3s1@sha256:"},
+		{in: "1.37", want: "rancher/k3s:v1.37.3-k3s1@sha256:80bfd663457d6bab8f12c97a6023bd681ceca2a3e9de8279e995665a33a2b956"},
+		{in: "v1.37", want: "rancher/k3s:v1.37.3-k3s1@sha256:80bfd663457d6bab8f12c97a6023bd681ceca2a3e9de8279e995665a33a2b956"},
 		{in: "1.36", want: "rancher/k3s:v1.36.4-k3s1@sha256:"},
 		{in: "v1.36", want: "rancher/k3s:v1.36.4-k3s1@sha256:"},
 		{in: "1.32", want: "rancher/k3s:v1.32.13-k3s1@sha256:"},
@@ -51,9 +51,10 @@ func TestResolveK3sImageFullRelease(t *testing.T) {
 		in   string
 		want string
 	}{
-		{in: "v1.37.0", want: k3sImages["1.37"]},
-		{in: "v1.37.0+k3s1", want: k3sImages["1.37"]},
-		{in: "v1.37.0-k3s1", want: k3sImages["1.37"]},
+		{in: "v1.37.3", want: k3sImages["1.37"]},
+		{in: "v1.37.0", want: "docker.io/rancher/k3s:v1.37.0-k3s1"},
+		{in: "v1.37.3+k3s1", want: k3sImages["1.37"]},
+		{in: "v1.37.3-k3s1", want: k3sImages["1.37"]},
 		{in: "v1.37.0+k3s2", want: "docker.io/rancher/k3s:v1.37.0-k3s2"},
 		{in: "v1.36.4+k3s1", want: k3sImages["1.36"]},
 		{in: "v1.36.4-k3s1", want: k3sImages["1.36"]},
