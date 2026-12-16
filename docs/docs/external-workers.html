@@ -103,9 +103,9 @@ PersistentKeepalive = 25</code></pre>
   <pre><code>kiac join worker --name remote-lab \
   --server https://10.250.76.1:6443 \
   --token-file ./agent-token --wireguard-config ./worker.conf \
-  --node-ip 10.250.76.2 --k8s-version 1.37 \
+  --node-ip 10.250.76.2 --k8s-version v1.37.0+k3s1 \
   --pod-cidr 10.42.0.0/16 --service-cidr 10.43.0.0/16</code></pre>
-  <p>Adapt every address and CIDR to your cluster. <code>--k8s-version</code> accepts a pinned minor or exact release. Kiac defaults to two vCPUs, 2G memory, a 20G persistent disk and a ten-minute readiness wait.</p>
+  <p>Adapt every address and CIDR to your cluster. <code>--k8s-version</code> accepts a pinned minor or exact release. Prefer the exact release reported by the external API server. A minor such as <code>1.37</code> follows Kiac’s newest pinned patch; if your server is still on <code>v1.37.0+k3s1</code>, pass that exact release. Kiac defaults to two vCPUs, 2G memory, a 20G persistent disk and a ten-minute readiness wait.</p>
   <table>
     <tr><th>Flag</th><th>Accepted range</th></tr>
     <tr><td><code>--cpus</code></td><td>1–32</td></tr>

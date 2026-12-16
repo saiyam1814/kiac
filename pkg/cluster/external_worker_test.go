@@ -27,7 +27,8 @@ func workerFixture(t *testing.T) (ExternalWorkerConfig, string, string) {
 	token := "K10" + strings.Repeat("a", 64) + "::node:private-fixture-token"
 	key := base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{7}, 32))
 	wg := "[Interface]\nAddress = 10.250.76.2/32\nPrivateKey = " + key + "\n[Peer]\nPublicKey = " + base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{8}, 32)) + "\nEndpoint = 192.168.249.2:51820\nAllowedIPs = 10.250.76.0/24, 10.42.0.0/16, 10.43.0.0/16\n"
-	cfg := ExternalWorkerConfig{Name: "alpha", Server: "https://10.250.76.1:6443", NodeIP: "10.250.76.2", K8sVersion: "1.37", PodCIDR: "10.42.0.0/16", ServiceCIDR: "10.43.0.0/16", TokenFile: filepath.Join(dir, "token"), WireGuardFile: filepath.Join(dir, "wg"), WaitTimeout: time.Second}
+	// The fake external API and kubelet below report this exact release.
+	cfg := ExternalWorkerConfig{Name: "alpha", Server: "https://10.250.76.1:6443", NodeIP: "10.250.76.2", K8sVersion: "v1.37.0+k3s1", PodCIDR: "10.42.0.0/16", ServiceCIDR: "10.43.0.0/16", TokenFile: filepath.Join(dir, "token"), WireGuardFile: filepath.Join(dir, "wg"), WaitTimeout: time.Second}
 	for path, content := range map[string]string{cfg.TokenFile: token, cfg.WireGuardFile: wg} {
 		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
 			t.Fatal(err)
