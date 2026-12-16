@@ -71,6 +71,11 @@ var k3sImages = map[string]string{
 	"1.37": "docker.io/rancher/k3s:v1.37.3-k3s1@sha256:80bfd663457d6bab8f12c97a6023bd681ceca2a3e9de8279e995665a33a2b956",
 }
 
+// Keep previously published pins for explicit patch requests when the minor default moves.
+var k3sPreviousImages = map[string]string{
+	"1.37.0-k3s1": "docker.io/rancher/k3s:v1.37.0-k3s1@sha256:d33b1973401a60410681d66c007f5c3a51d565a7c03608904764aef3321fee4d",
+}
+
 var k3sVersionRe = regexp.MustCompile(`^\d+\.\d+(?:\.\d+(?:[+-]k3s\d+)?)?$`)
 
 // ResolveK3sImage maps a Kubernetes version to a pinned rancher/k3s
@@ -92,6 +97,9 @@ func ResolveK3sImage(version string) (string, error) {
 			v += "-k3s1"
 		}
 		if img, ok := k3sImages[minor]; ok && strings.Contains(img, ":v"+v+"@") {
+			return img, nil
+		}
+		if img, ok := k3sPreviousImages[v]; ok {
 			return img, nil
 		}
 		return "docker.io/rancher/k3s:v" + v, nil
