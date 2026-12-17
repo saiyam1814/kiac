@@ -44,8 +44,9 @@ curl -fL --continue-at - --output "$archive" "$url" &&
 
 Continue only if the image reports `linux/arm64`. On current Docker Desktop
 with the containerd image store, `docker image save` can produce an
-OCI-compatible archive that Apple Container imports directly. Check that
-your export has an OCI layout and that the index names only your chosen
+OCI-compatible archive that Apple Container imports directly. Docker API
+1.48 or newer is required for [`docker image save --platform`](https://docs.docker.com/reference/cli/docker/image/save/).
+Check that your export has an OCI layout and that the index names only your chosen
 image reference:
 
 ```bash
@@ -62,11 +63,13 @@ container image load --input "$scratch/node.docker.tar" &&
   container image list --quiet
 ```
 
-If your Docker export has only the legacy Docker archive format, use Skopeo
-to convert it and pass the OCI archive to the same import command:
+If your Docker export has only the legacy Docker archive format, convert it
+with Skopeo and load the converted archive instead:
 
 ```bash
-skopeo copy "docker-archive:$scratch/node.docker.tar:$image" "oci-archive:$scratch/node.tar:$image"
+skopeo copy "docker-archive:$scratch/node.docker.tar:$image" "oci-archive:$scratch/node.tar:$image" &&
+  container image load --input "$scratch/node.tar" &&
+  container image list --quiet
 ```
 
 Before proceeding, confirm Apple Container lists the exact reference in
