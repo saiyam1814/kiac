@@ -58,6 +58,14 @@ var createClusterCmd = &cobra.Command{
 		if createCfg.GPUWorkers < 0 {
 			return fmt.Errorf("--gpu-workers must be >= 0")
 		}
+		if createCfg.LocalImage {
+			if selectedDistro != "kubeadm" || createCfg.GPUWorkers > 0 {
+				return fmt.Errorf("--local-image is only supported for kubeadm clusters on Apple Container")
+			}
+			if createCfg.Image == "" {
+				return fmt.Errorf("--local-image requires an explicit --image (or image in --config)")
+			}
+		}
 		createCfg.Distro = selectedDistro
 		if err := createCfg.PrepareRegistryCAs(); err != nil {
 			return err
@@ -213,6 +221,7 @@ func init() {
 	f.StringVar(&createDistro, "distro", "kubeadm",
 		"Kubernetes distribution: kubeadm or k3s (ordinary nodes use OCI images; GPU clusters provision Fedora VMs)")
 	f.StringVar(&createCfg.Image, "image", "", "node image (overrides --k8s-version)")
+	f.BoolVar(&createCfg.LocalImage, "local-image", false, "use an explicitly selected kubeadm node image already loaded into Apple Container")
 	f.StringVar(&createCfg.CNI, "cni", "kindnet", "kubeadm pod network: kindnet, cilium (ordinary clusters need --kernel full), flannel (needs --kernel full), or none (bring your own)")
 	f.StringVar(&createIPFamily, "ip-family", "ipv4", "IP family for pods, Services, and nodes: ipv4, dual (IPv4-primary + IPv6), or ipv6 (IPv6-primary; needs the full kernel, auto-selected)")
 	f.StringVar(&createKernel, "kernel", "", "custom node kernel: 'full' (downloads the published kiac kernel with VXLAN/eBPF/br_netfilter) or a path to a kernel Image")
