@@ -16,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/distribution/reference"
 	utilversion "k8s.io/apimachinery/pkg/util/version"
 )
 
@@ -603,4 +604,24 @@ func (c *Client) ImageSave(image, path string) error {
 func (c *Client) ImagePull(image string) error {
 	_, err := c.run("image", "pull", image)
 	return err
+}
+
+// RequireLocalImage checks the Apple Container image store before starting any
+// node VMs. It deliberately does not fallback to pulling an absent image.
+func (c *Client) RequireLocalImage(image string) error {
+	wanted, err := reference.ParseNormalizedNamed(image)
+	if err != nil {
+		return fmt.Errorf("invalid local node image %q: %w", image, err)
+	}
+	out, err := c.run("image", "list", "--quiet")
+	if err != nil {
+		return fmt.Errorf("checking local node images: %w", err)
+	}
+	for _, line := range strings.Split(out, "\n") {
+		found, err := reference.ParseNormalizedNamed(strings.TrimSpace(line))
+		if err == nil && reference.TagNameOnly(found).String() == reference.TagNameOnly(wanted).String() {
+			return nil
+		}
+	}
+	return fmt.Errorf("node image %q is not in Apple Container; load it with container image load --input <archive>", image)
 }

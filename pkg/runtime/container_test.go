@@ -653,3 +653,29 @@ func TestRunDetachedWithoutVirtualizationSkipsHostProbe(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestRequireLocalImage(t *testing.T) {
+	const image = "localhost/kiac-node:v1.38.0"
+	for _, tc := range []struct {
+		name, image, script, want string
+	}{
+		{"loaded", image, "printf '%s\\n' localhost/kiac-node:v1.38.0", ""},
+		{"normalized", "kiac/node:v1.38.0", "printf '%s\\n' docker.io/kiac/node:v1.38.0", ""},
+		{"wrong tag", image, "printf '%s\\n' localhost/kiac-node:v1.37.0", "is not in Apple Container"},
+		{"wrong registry", image, "printf '%s\\n' example.com/kiac-node:v1.38.0", "is not in Apple Container"},
+		{"runtime error", image, "exit 3", "checking local node images"},
+		{"invalid reference", "node image", "exit 99", "invalid local node image"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			bin := filepath.Join(t.TempDir(), "container")
+			script := "#!/bin/sh\n[ \"$*\" = 'image list --quiet' ] || exit 99\n" + tc.script + "\n"
+			if err := os.WriteFile(bin, []byte(script), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			err := (&Client{Bin: bin}).RequireLocalImage(tc.image)
+			if tc.want == "" && err != nil || tc.want != "" && (err == nil || !strings.Contains(err.Error(), tc.want)) {
+				t.Fatalf("RequireLocalImage(%q) = %v, want %q", tc.image, err, tc.want)
+			}
+		})
+	}
+}
