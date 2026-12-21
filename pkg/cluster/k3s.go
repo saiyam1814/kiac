@@ -309,9 +309,6 @@ func (m *Manager) CreateK3s(cfg Config) error {
 	if err := validateK3sArgs(cfg.K3sWorkerArgs, "--k3s-worker-arg"); err != nil {
 		return err
 	}
-	if cfg.family() == IPv6 {
-		return fmt.Errorf("--ip-family ipv6 is not supported on --distro k3s yet (it needs pre-boot apiserver cert SANs the kubeadm path handles); use --distro kubeadm for IPv6-only, or --ip-family dual on k3s")
-	}
 
 	existing, err := m.Nodes(cfg.Name)
 	if err == nil && len(existing) > 0 {
