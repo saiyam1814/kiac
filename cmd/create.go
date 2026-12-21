@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/saiyam1814/kiac/pkg/cluster"
@@ -27,6 +28,7 @@ var createClusterCmd = &cobra.Command{
   kiac create cluster --name dev --workers 2
   kiac create cluster --memory 8G --cpus 4
   kiac create cluster --distro k3s --workers 1
+  kiac create cluster --config cluster.yaml --dry-run
   kiac create cluster --distro k3s --workers 1 --gpu-workers 1
   kiac create cluster --distro k3s --k3s-controlplane-arg=--tls-san --k3s-controlplane-arg=api.dev.test
   kiac create cluster -p 127.0.0.1:8080:80
@@ -36,6 +38,7 @@ var createClusterCmd = &cobra.Command{
 		ui.Banner(Version)
 		selectedDistro := createDistro
 		selectedK8sVersion := k8sVersion
+		requestedKernel := createKernel
 		// Seed the typed family from the string flag (default ipv4) before
 		// Merge, so a config-file value can still override it when the flag
 		// was not set on the command line.
@@ -72,45 +75,39 @@ var createClusterCmd = &cobra.Command{
 		if createCfg.GPUWorkers > 0 && createCfg.IPFamily != cluster.IPv4 {
 			return fmt.Errorf("real GPU clusters currently require --ip-family ipv4; vmnet-helper does not provide the IPv6 node network yet")
 		}
-		if createCfg.GPUWorkers > 0 && createKernel != "" {
+		if createCfg.GPUWorkers > 0 && requestedKernel != "" {
 			return fmt.Errorf("--kernel applies to apple/container nodes; real GPU clusters boot the kernel in --gpu-image")
 		}
 		if createCfg.GPUWorkers > 0 && len(createCfg.Publish) > 0 {
 			return fmt.Errorf("--publish is not supported on real GPU clusters (krunkit backend)")
 		}
-		if createKernel == "" && createCfg.IPFamily.WantsIPv6() {
-			createKernel = "full"
+		if requestedKernel == "" && createCfg.IPFamily.WantsIPv6() {
+			requestedKernel = "full"
 			ui.Infof("--ip-family %s needs the full node kernel; using --kernel full", createCfg.IPFamily)
 		}
-		if msg := virtualizationKernelWarning(createCfg, createKernel); msg != "" {
+		networkCfg := createCfg
+		networkCfg.Kernel = requestedKernel
+		if err := cluster.ValidateIPFamily(networkCfg); err != nil {
+			return err
+		}
+		if msg := virtualizationKernelWarning(createCfg, requestedKernel); msg != "" {
 			ui.Warnf("%s", msg)
 		}
 		// Reject a bad --cni before --kernel full can start a download:
 		// a typo should cost a message, not a kernel download. Create re-checks.
 		if selectedDistro == "kubeadm" && createCfg.GPUWorkers == 0 {
-			pre := createCfg
-			pre.Kernel = createKernel
-			if err := cluster.ValidateCNI(pre); err != nil {
+			if err := cluster.ValidateCNI(networkCfg); err != nil {
 				return err
 			}
-		}
-		if createCfg.Virtualization {
-			if err := checkNestedVirtualization(); err != nil {
-				return err
-			}
-		}
-		if createKernel != "" {
-			kpath, err := cluster.ResolveKernel(createKernel)
-			if err != nil {
-				return err
-			}
-			createCfg.Kernel = kpath
 		}
 		if !cluster.ValidName(createCfg.Name) {
 			return fmt.Errorf("invalid cluster name %q: use lowercase letters, digits, and dashes", createCfg.Name)
 		}
 		switch selectedDistro {
 		case "kubeadm":
+			if createCfg.GPUWorkers > 0 && createCfg.CNI != "" && createCfg.CNI != "kindnet" && createCfg.CNI != "cilium" {
+				return fmt.Errorf("real GPU kubeadm clusters support --cni kindnet or cilium")
+			}
 			if len(createCfg.K3sControlPlaneArgs) > 0 || len(createCfg.K3sWorkerArgs) > 0 {
 				return fmt.Errorf("--k3s-controlplane-arg and --k3s-worker-arg apply to --distro k3s only")
 			}
@@ -138,7 +135,6 @@ var createClusterCmd = &cobra.Command{
 				// not record an unrelated default Kubernetes version beside it.
 				createCfg.K8sVersion = cluster.K8sVersionFromImage(createCfg.Image)
 			}
-			return cluster.NewManager().Create(createCfg)
 		case "k3s":
 			// Kiac selects K3s networking for the active VM backend: kindnet
 			// on apple/container and bundled Flannel on Fedora GPU clusters.
@@ -170,11 +166,66 @@ var createClusterCmd = &cobra.Command{
 			} else {
 				createCfg.K8sVersion = cluster.K8sVersionFromImage(createCfg.Image)
 			}
-			return cluster.NewManager().CreateK3s(createCfg)
 		default:
 			return fmt.Errorf("unknown --distro %q (supported: kubeadm, k3s)", selectedDistro)
 		}
+		if createDryRun {
+			return printClusterPlan(cmd, createCfg, requestedKernel)
+		}
+		if createCfg.Virtualization {
+			if err := checkNestedVirtualization(); err != nil {
+				return err
+			}
+		}
+		if requestedKernel != "" {
+			kpath, err := cluster.ResolveKernel(requestedKernel)
+			if err != nil {
+				return err
+			}
+			createCfg.Kernel = kpath
+		}
+		manager := cluster.NewManager()
+		if selectedDistro == "k3s" {
+			return manager.CreateK3s(createCfg)
+		}
+		return manager.Create(createCfg)
 	},
+}
+
+// printClusterPlan reports selected inputs, not a host or artifact readiness
+// check. Do not inspect the runtime, fetch images, or resolve a kernel here.
+func printClusterPlan(cmd *cobra.Command, cfg cluster.Config, kernel string) error {
+	backend, imageLabel, image := "apple/container", "Node image", cfg.Image
+	version, cni := cfg.K8sVersion, cfg.CNI
+	if version == "" {
+		version = "not inferred from image"
+	}
+	if kernel == "" {
+		kernel = "runtime default"
+	}
+	if cni == "" || cfg.Distro == "k3s" {
+		cni = "kindnet"
+	}
+	if cfg.GPUWorkers > 0 {
+		backend, imageLabel, image = "krunkit", "GPU boot disk", cfg.GPUImage
+		kernel = "from GPU boot disk"
+		if cfg.Distro == "k3s" {
+			cni = "bundled flannel"
+		}
+	}
+	_, err := fmt.Fprintf(cmd.OutOrStdout(), `Cluster plan (no resources created)
+  Name: %s
+  Distro: %s
+  Backend: %s
+  Kubernetes: %s
+  %s: %s
+  Nodes: 1 control plane, %d workers, %d GPU workers
+  IP family: %s
+  CNI: %s
+  Kernel: %s
+Host compatibility and artifact availability have not been checked.
+`, cfg.Name, cfg.Distro, backend, version, imageLabel, image, cfg.Workers, cfg.GPUWorkers, cfg.IPFamily, cni, kernel)
+	return err
 }
 
 func virtualizationKernelWarning(cfg cluster.Config, kernel string) string {
@@ -197,11 +248,13 @@ var (
 	createConfigFile string
 	createKernel     string
 	createIPFamily   string
+	createDryRun     bool
 )
 
 func init() {
 	f := createClusterCmd.Flags()
 	f.StringVar(&createConfigFile, "config", "", "cluster config YAML (see examples/cluster.yaml); flags set explicitly on the command line override file values")
+	f.BoolVar(&createDryRun, "dry-run", false, "show the resolved cluster plan without downloading or starting VMs")
 	f.StringVar(&createCfg.Name, "name", "dev", "cluster name")
 	f.IntVar(&createCfg.Workers, "workers", 0, "number of worker nodes (control plane is untainted when 0)")
 	f.IntVar(&createCfg.GPUWorkers, "gpu-workers", 0, "number of real Apple GPU worker VMs (beta; moves the whole cluster to the krunkit backend)")
@@ -209,7 +262,9 @@ func init() {
 	f.StringVar(&createCfg.GPUDiskSize, "gpu-disk-size", "20G", "writable disk size for each krunkit-backed node")
 	f.StringVar(&createCfg.GPUDriver, "gpu-resource-driver", "device-plugin", "Kubernetes GPU resource driver: device-plugin or dra")
 	f.StringVar(&k8sVersion, "k8s-version", "",
-		"Kubernetes version (default: latest pinned for the selected distro; kubeadm "+cluster.DefaultK8sVersion+", k3s "+cluster.DefaultK3sVersion+")")
+		fmt.Sprintf("Kubernetes version (defaults: kubeadm %s, k3s %s). Built-in OCI image minors: kubeadm [%s]; k3s [%s]",
+			cluster.DefaultK8sVersion, cluster.DefaultK3sVersion,
+			strings.Join(cluster.SupportedVersions(), ", "), strings.Join(cluster.SupportedK3sVersions(), ", ")))
 	f.StringVar(&createDistro, "distro", "kubeadm",
 		"Kubernetes distribution: kubeadm or k3s (ordinary nodes use OCI images; GPU clusters provision Fedora VMs)")
 	f.StringVar(&createCfg.Image, "image", "", "node image (overrides --k8s-version)")

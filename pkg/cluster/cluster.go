@@ -716,9 +716,16 @@ func (m *Manager) preflight(installDefaultKernel bool) error {
 // only enforces the value itself and its interaction with the kernel and
 // CNI. Explicit kernel selection ensures IPv6 netfilter is available
 // even on installations retaining older runtime kernels.
+// ValidateIPFamily checks a requested pod network family without inspecting
+// the runtime. At the CLI, cfg.Kernel can be an unresolved kernel selection.
+func ValidateIPFamily(cfg Config) error { return validateIPFamily(cfg) }
+
 func validateIPFamily(cfg Config) error {
 	if !cfg.family().Valid() {
 		return fmt.Errorf("invalid --ip-family %q (supported: ipv4, dual, ipv6)", cfg.IPFamily)
+	}
+	if cfg.Distro == "k3s" && cfg.family() == IPv6 {
+		return fmt.Errorf("--ip-family ipv6 is not supported on --distro k3s yet (it needs pre-boot apiserver cert SANs the kubeadm path handles); use --distro kubeadm for IPv6-only, or --ip-family dual on k3s")
 	}
 	if !cfg.family().WantsIPv6() {
 		return nil

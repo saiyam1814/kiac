@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"bytes"
 	"errors"
 	"os"
 	"path/filepath"
@@ -60,14 +61,15 @@ func TestCreateClusterWaitValidation(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			oldCfg, oldConfigFile := createCfg, createConfigFile
-			oldKernel, oldIPFamily := createKernel, createIPFamily
+			oldKernel, oldIPFamily, oldDistro, oldVersion := createKernel, createIPFamily, createDistro, k8sVersion
 			t.Cleanup(func() {
 				createCfg, createConfigFile = oldCfg, oldConfigFile
-				createKernel, createIPFamily = oldKernel, oldIPFamily
+				createKernel, createIPFamily, createDistro, k8sVersion = oldKernel, oldIPFamily, oldDistro, oldVersion
 			})
 			dir := t.TempDir()
 			t.Setenv("HOME", dir)
-			createCfg = cluster.Config{Name: "invalid name"}
+			createCfg = cluster.Config{Name: "test"}
+			createDistro, k8sVersion = "kubeadm", ""
 			createConfigFile = ""
 			createKernel = filepath.Join(dir, "missing-kernel")
 			createIPFamily = "ipv4"
@@ -369,6 +371,106 @@ func TestCreateClusterChecksNestedHostBeforeKernelResolution(t *testing.T) {
 				}
 			} else if calls != 0 || err == nil || !strings.Contains(err.Error(), "kernel file") {
 				t.Fatalf("RunE = %v, host probe calls = %d, want kernel resolution without a host check", err, calls)
+			}
+		})
+	}
+}
+
+func TestCreateClusterDryRun(t *testing.T) {
+	for _, tc := range []struct {
+		name, config, distro, version, kernel string
+		cfg                                   cluster.Config
+		want                                  []string
+		wantErr                               string
+	}{
+		{
+			name: "kubeadm selects pin and IPv6 kernel without resolving it", distro: "kubeadm",
+			config: "name: yaml-name\nworkers: 3\nipFamily: dual\n",
+			want:   []string{"Name: yaml-name", "Backend: apple/container", "Node image: docker.io/kindest/node:", "@sha256:", "3 workers", "IP family: dual", "Kernel: full"},
+		},
+		{
+			name: "k3s config pin and CLI precedence", distro: "kubeadm",
+			config: "name: yaml-name\ndistro: k3s\nworkers: 3\nk8sVersion: '1.36'\n",
+			want:   []string{"Name: cli-name", "Distro: k3s", "Node image: docker.io/rancher/k3s:v1.36.", "@sha256:", "3 workers", "CNI: kindnet"},
+		},
+		{
+			name: "custom artifact stays unresolved", distro: "kubeadm", version: "1.32", kernel: "/not/a/kernel",
+			cfg:  cluster.Config{Image: "localhost:5555/lab/custom:fixture", Virtualization: true},
+			want: []string{"Kubernetes: not inferred from image", "Node image: localhost:5555/lab/custom:fixture", "Kernel: /not/a/kernel"},
+		},
+		{
+			name: "GPU k3s distinguishes boot disk from node image", distro: "k3s",
+			cfg:  cluster.Config{GPUWorkers: 1, GPUDriver: "device-plugin", GPUImage: "/not/a/disk.raw"},
+			want: []string{"Backend: krunkit", "GPU boot disk: /not/a/disk.raw", "1 GPU workers", "CNI: bundled flannel", "Kernel: from GPU boot disk"},
+		},
+		{
+			name: "unknown minor fails before checking kernel", distro: "kubeadm", version: "999.999", kernel: "/not/a/kernel",
+			wantErr: "unsupported Kubernetes version",
+		},
+		{
+			name: "k3s IPv6-only fails before auto-selected kernel", distro: "k3s", config: "ipFamily: ipv6\n",
+			wantErr: "--ip-family ipv6 is not supported on --distro k3s",
+		},
+		{
+			name: "dual stack IPv4-only flannel fails before auto-selected kernel", distro: "kubeadm",
+			config:  "ipFamily: dual\ncni: flannel\n",
+			wantErr: "does not support --cni flannel",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			oldCfg, oldConfigFile := createCfg, createConfigFile
+			oldKernel, oldIPFamily, oldDistro, oldVersion, oldDryRun := createKernel, createIPFamily, createDistro, k8sVersion, createDryRun
+			oldVirtualization := checkNestedVirtualization
+			t.Cleanup(func() {
+				createCfg, createConfigFile = oldCfg, oldConfigFile
+				createKernel, createIPFamily, createDistro, k8sVersion, createDryRun = oldKernel, oldIPFamily, oldDistro, oldVersion, oldDryRun
+				checkNestedVirtualization = oldVirtualization
+			})
+			checkNestedVirtualization = func() error {
+				t.Fatal("dry run checked host virtualization")
+				return nil
+			}
+			dir := t.TempDir()
+			t.Setenv("HOME", dir)
+			t.Setenv("PATH", dir)
+			createCfg = tc.cfg
+			createCfg.Name, createCfg.WaitTimeout = "dev", time.Minute
+			createConfigFile = ""
+			createDistro, k8sVersion = tc.distro, tc.version
+			createKernel, createIPFamily, createDryRun = tc.kernel, "ipv4", true
+			if tc.config != "" {
+				createConfigFile = filepath.Join(t.TempDir(), "cluster.yaml")
+				if err := os.WriteFile(createConfigFile, []byte(tc.config), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			var out bytes.Buffer
+			cmd := &cobra.Command{}
+			cmd.SetOut(&out)
+			cmd.Flags().StringVar(&createCfg.Name, "name", "dev", "")
+			if tc.name == "k3s config pin and CLI precedence" {
+				if err := cmd.ParseFlags([]string{"--name", "cli-name"}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			err := createClusterCmd.RunE(cmd, nil)
+			if tc.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+					t.Fatalf("dry run error = %v, want %q", err, tc.wantErr)
+				}
+			} else {
+				if err != nil {
+					t.Fatal(err)
+				}
+				for _, want := range append(tc.want, "Host compatibility and artifact availability have not been checked.") {
+					if !strings.Contains(out.String(), want) {
+						t.Errorf("plan missing %q:\n%s", want, &out)
+					}
+				}
+			}
+			entries, err := os.ReadDir(dir)
+			if err != nil || len(entries) != 0 {
+				t.Fatalf("dry run modified host/cache files: %v, %v", entries, err)
 			}
 		})
 	}

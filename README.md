@@ -346,6 +346,8 @@ Full guides and command reference live on the [docs site](https://saiyam1814.git
 
 `create cluster`, `delete cluster`, `get clusters`, and `get nodes` reject extra positional arguments. Select a cluster with `--name` where supported, for example `kiac delete cluster --name dev`, rather than `kiac delete cluster dev`. Creation requires a positive `--wait` duration. K3s also accepts full release versions such as `v1.36.4+k3s1` or `v1.36.4-k3s1`, preserving an explicit K3s build revision.
 
+To preview a config before creating it, run `kiac create cluster --config cluster.yaml --dry-run`. KIAC shows the selected backend, image or GPU boot disk, Kubernetes version, node counts, network, and kernel without downloads or VM creation. A plan does not check runtime compatibility or whether an artifact is available.
+
 ### Flags for `create cluster`
 
 | Flag | Default | Description |
@@ -378,6 +380,7 @@ Full guides and command reference live on the [docs site](https://saiyam1814.git
 | `--observability` | `false` | install Prometheus + Grafana + node-exporter; Grafana uses a LoadBalancer IP or ClusterIP with `--no-lb` |
 | `--gateway` | `false` | install Gateway API CRDs + Traefik with a ready-to-use GatewayClass and Gateway |
 | `--config` | | cluster config YAML (see [`examples/cluster.yaml`](examples/cluster.yaml)); flags set explicitly on the command line override file values (`--kernel` is flag-only) |
+| `--dry-run` | `false` | show the resolved cluster plan without downloads or VM creation |
 | `--wait` | `5m` | positive timeout for each readiness step, including CNI installation; zero and negative values are rejected |
 
 `--publish` is supported on ordinary apple/container clusters and forwards only to the control-plane VM. Publishing port 6443 does not add certificate SANs. For kubeadm, a client connecting through a published endpoint can retain verified TLS by setting `tls-server-name` to the existing certificate identity `kiac-<name>-control-plane`, while retaining the generated CA and client credentials. The generated kubeconfig still uses the node address; changing its endpoint is a separate client configuration step. See [connecting from a trusted LAN](https://saiyam1814.github.io/kiac/docs/networking.html#lan-api) for both distros.
