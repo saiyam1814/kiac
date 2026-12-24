@@ -219,7 +219,7 @@ kiac doctor --dns</code></pre>
   <pre><code>kiac join worker --name remote-lab \
   --server https://10.250.76.1:6443 \
   --token-file ./agent-token --wireguard-config ./worker.conf \
-  --node-ip 10.250.76.2 --k8s-version 1.37
+  --node-ip 10.250.76.2 --k8s-version v1.37.0+k3s1
 kiac get workers
 kiac get workers -o json
 kiac logs worker remote-lab
@@ -233,7 +233,7 @@ kiac delete worker remote-lab</code></pre>
     <tr><td><code>--token-file</code></td><td>required owner-private full CA-pinned K3s secure token file</td></tr>
     <tr><td><code>--wireguard-config</code></td><td>required owner-private single-peer, split-route WireGuard configuration</td></tr>
     <tr><td><code>--node-ip</code></td><td>required stable worker WireGuard IPv4 address</td></tr>
-    <tr><td><code>--k8s-version</code></td><td>required pinned K3s minor or exact release matching the server</td></tr>
+    <tr><td><code>--k8s-version</code></td><td>required pinned K3s release matching the server; an exact release is safest because a minor follows Kiac’s newest pinned patch</td></tr>
     <tr><td><code>--pod-cidr</code>, <code>--service-cidr</code></td><td>existing cluster CIDRs; defaults <code>10.42.0.0/16</code> and <code>10.43.0.0/16</code></td></tr>
     <tr><td><code>--cpus</code>, <code>--memory</code>, <code>--disk</code></td><td>defaults <code>2</code>, <code>2G</code>, <code>20G</code></td></tr>
     <tr><td><code>--wait</code></td><td>bounded readiness wait, default <code>10m</code>; also accepted by <code>start worker</code></td></tr>

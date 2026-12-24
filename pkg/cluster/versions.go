@@ -68,7 +68,12 @@ var k3sImages = map[string]string{
 	"1.34": "docker.io/rancher/k3s:v1.34.11-k3s1@sha256:5d52389a0f4fd7ebdb5a1fb2d7c67c35da966230782c4abb0667d86bcccea9c2",
 	"1.35": "docker.io/rancher/k3s:v1.35.8-k3s1@sha256:59fe491fd3b73204e499e40b325240d85c42c7189c3ae50150d37b78243f3b32",
 	"1.36": "docker.io/rancher/k3s:v1.36.4-k3s1@sha256:edad48e12bf81c3a09ac1c05c0c0ffaaa22145980b989d6fae84543a76b83657",
-	"1.37": "docker.io/rancher/k3s:v1.37.0-k3s1@sha256:d33b1973401a60410681d66c007f5c3a51d565a7c03608904764aef3321fee4d",
+	"1.37": "docker.io/rancher/k3s:v1.37.3-k3s1@sha256:80bfd663457d6bab8f12c97a6023bd681ceca2a3e9de8279e995665a33a2b956",
+}
+
+// Keep previously published pins for explicit patch requests when the minor default moves.
+var k3sPreviousImages = map[string]string{
+	"1.37.0-k3s1": "docker.io/rancher/k3s:v1.37.0-k3s1@sha256:d33b1973401a60410681d66c007f5c3a51d565a7c03608904764aef3321fee4d",
 }
 
 var k3sVersionRe = regexp.MustCompile(`^\d+\.\d+(?:\.\d+(?:[+-]k3s\d+)?)?$`)
@@ -92,6 +97,9 @@ func ResolveK3sImage(version string) (string, error) {
 			v += "-k3s1"
 		}
 		if img, ok := k3sImages[minor]; ok && strings.Contains(img, ":v"+v+"@") {
+			return img, nil
+		}
+		if img, ok := k3sPreviousImages[v]; ok {
 			return img, nil
 		}
 		return "docker.io/rancher/k3s:v" + v, nil

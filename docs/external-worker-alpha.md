@@ -39,11 +39,11 @@ Replace the example endpoint and keys with the real peer's details. `AllowedIPs`
 kiac join worker --name remote-lab \
   --server https://10.250.76.1:6443 \
   --token-file ./agent-token --wireguard-config ./worker.conf \
-  --node-ip 10.250.76.2 --k8s-version 1.37 \
+  --node-ip 10.250.76.2 --k8s-version v1.37.0+k3s1 \
   --pod-cidr 10.42.0.0/16 --service-cidr 10.43.0.0/16
 ```
 
-`--k8s-version` accepts a pinned minor or exact release. The command defaults to 2 vCPUs, 2G memory, a 20G persistent disk and a ten-minute readiness wait. Resource options are `--cpus` (1–32), `--memory` (1–60G), `--disk` (8–1024G), and `--wait` (up to one hour). Package installation has a separate bounded ten-minute minimum budget.
+`--k8s-version` accepts a pinned minor or exact release. Prefer the exact release reported by the external API server. A minor such as `1.37` follows Kiac’s newest pinned patch; if your server is still on `v1.37.0+k3s1`, pass that exact release. The command defaults to 2 vCPUs, 2G memory, a 20G persistent disk and a ten-minute readiness wait. Resource options are `--cpus` (1–32), `--memory` (1–60G), `--disk` (8–1024G), and `--wait` (up to one hour). Package installation has a separate bounded ten-minute minimum budget.
 
 The K3s agent verifies the token's CA hash before sending credentials. Kiac waits for the agent's own kubelet certificate to read its Node, verifies its owner label, VPN InternalIP, exact API/kubelet release, Flannel VXLAN pod CIDR, initial scheduling taint and Ready condition, then pins that Node's UID. A successful join proves registration and node readiness; validate workload traffic for your topology separately.
 
