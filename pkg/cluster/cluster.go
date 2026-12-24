@@ -117,6 +117,7 @@ type Config struct {
 	GPUDiskSize         string // writable disk size for each krunkit VM
 	GPUDriver           string // device-plugin or dra
 	Image               string
+	LocalImage          bool // use an explicitly selected image from the Apple Container store
 	CPUs                string
 	Memory              string // worker VMs; measured idle usage is ~400Mi, so 2G default
 	CPMemory            string // control plane; etcd+apiserver (and all addons on single-node) need headroom
@@ -252,9 +253,7 @@ func (m *Manager) Create(cfg Config) error {
 		return err
 	}
 
-	if err := ui.Step(fmt.Sprintf("Pulling node image %s", shortImage(cfg.Image)), func() error {
-		return m.rt.ImagePull(cfg.Image)
-	}); err != nil {
+	if err := m.prepareKubeadmImage(cfg); err != nil {
 		return err
 	}
 
@@ -487,6 +486,17 @@ func (m *Manager) Create(cfg Config) error {
 		warnAPIUnreachable(cp, cfg.Name, serverIP)
 	}
 	return nil
+}
+
+func (m *Manager) prepareKubeadmImage(cfg Config) error {
+	if cfg.LocalImage {
+		return ui.Step(fmt.Sprintf("Checking loaded node image %s", shortImage(cfg.Image)), func() error {
+			return m.container.RequireLocalImage(cfg.Image)
+		})
+	}
+	return ui.Step(fmt.Sprintf("Pulling node image %s", shortImage(cfg.Image)), func() error {
+		return m.rt.ImagePull(cfg.Image)
+	})
 }
 
 func kubeadmNodeRunOpts(cfg Config, nodeName, memory string, dns []string) runtime.RunOpts {

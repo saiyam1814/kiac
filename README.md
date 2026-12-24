@@ -174,6 +174,11 @@ kiac create cluster --name ebpf --workers 2 --cni cilium --kernel full
 
 `--kernel full` downloads a published, sha-pinned kernel build once (cached in `~/.kiac/kernels`) and boots every node on it. A full Cilium cluster with `--observability --gateway` comes up in about 1m37s.
 
+### Try Kubernetes 1.38 with a locally built node image
+
+For kubeadm on Apple Container, see [the Kubernetes 1.38 preview](docs/kubernetes-1.38-preview.md).
+The preview does not change KIAC's pinned image defaults or upgrade existing clusters.
+
 ### Turn everything on
 
 ```bash
@@ -361,6 +366,7 @@ To preview a config before creating it, run `kiac create cluster --config cluste
 | `--k8s-version` | distro latest | Kubernetes minor; kubeadm defaults to 1.37 (pins 1.32-1.37), k3s defaults to 1.37 (pins 1.32-1.37) |
 | `--distro` | `kubeadm` | `kubeadm` or `k3s`; ordinary k3s replaces Flannel with kindnet, while GPU k3s uses bundled Flannel on krunkit's capable kernel; `--cni` does not apply to k3s |
 | `--image` | resolved from `--k8s-version` | explicit node image override |
+| `--local-image` | off | use an explicit, already loaded kubeadm node image on Apple Container |
 | `--cni` | `kindnet` | kubeadm pod network: `kindnet`, `cilium`, `flannel`, or `none`; Cilium needs the host CLI and, on ordinary apple/container clusters, `--kernel full`; Flannel (v0.28.9 embedded, VXLAN, no host CLI) needs `--kernel full` and is not available on GPU clusters. Only Cilium enforces NetworkPolicy |
 | `--kernel` | Apple's stock kernel | `full` downloads the published kiac kernel (VXLAN, Geneve, br_netfilter, eBPF, WireGuard; sha-pinned, cached in `~/.kiac/kernels`), or pass a path to a kernel Image |
 | `--dns` | runtime default | nameserver IPs for the node VMs, repeatable up to 3; replaces runtime nameservers only. On apple/container, configured domain, search domains and resolver options remain inherited |

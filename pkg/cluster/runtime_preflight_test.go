@@ -2,6 +2,7 @@ package cluster
 
 import (
 	"errors"
+	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -101,5 +102,22 @@ func TestGPUCreateDoesNotRequireAppleContainerVersion(t *testing.T) {
 				t.Fatalf("GPU create error = %v, want independent GPU preflight rejection", err)
 			}
 		})
+	}
+}
+
+func TestKubeadmLocalImageDoesNotPullOrBootWhenMissing(t *testing.T) {
+	bin := filepath.Join(t.TempDir(), "container")
+	if err := os.WriteFile(bin, []byte("#!/bin/sh\n[ \"$*\" = 'image list --quiet' ] || exit 99\nprintf '%s\\n' localhost/kiac-node:v1.37.0\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	rt := &versionPreflightRuntime{version: "1.7.1"}
+	m := &Manager{rt: rt, container: &runtime.Client{Bin: bin}}
+	cfg := Config{Name: "preview", Image: "localhost/kiac-node:v1.38.0", LocalImage: true}
+	err := m.Create(cfg)
+	if err == nil || !strings.Contains(err.Error(), "is not in Apple Container") {
+		t.Fatalf("Create error = %v; want missing image", err)
+	}
+	if want := []string{"list", "available", "version", "system start"}; !reflect.DeepEqual(rt.events, want) {
+		t.Fatalf("runtime calls = %v, want %v", rt.events, want)
 	}
 }
