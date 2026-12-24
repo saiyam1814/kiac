@@ -12,7 +12,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-326CE5" alt="MIT"></a>
   <img src="https://img.shields.io/badge/platform-Apple%20silicon-555" alt="Apple silicon">
   <img src="https://img.shields.io/badge/Kubernetes-1.32–1.37-326CE5" alt="Kubernetes 1.32-1.37">
-  <a href="https://saiyam1814.github.io/kiac/"><img src="https://img.shields.io/badge/website-kiac-326CE5" alt="website"></a>
+  <a href="https://kiac.dev/"><img src="https://img.shields.io/badge/website-kiac-326CE5" alt="website"></a>
   <a href="https://landscape.cncf.io/?search=kiac&amp;item=platform--certified-kubernetes-installer--kiac"><img src="https://img.shields.io/badge/CNCF%20Landscape-listed-0086FF" alt="Listed in the CNCF Landscape"></a>
 </p>
 
@@ -160,7 +160,7 @@ kiac create cluster --name dev --workers 2   # 1 control plane + 2 workers
 Cluster "dev" is ready in 1m35s. Every node is its own lightweight VM.
 ```
 
-By default, Kiac adds `kiac-dev` to `~/.kube/config` and makes it the current context. To leave your usual kubeconfig alone, set `KUBECONFIG` to **one absolute file path** before creating the cluster, then use that same path for resume and delete. For concurrent jobs, give each job its own file and cluster name. See [the isolated lab example](https://saiyam1814.github.io/kiac/docs/getting-started.html#isolated-kubeconfig).
+By default, Kiac adds `kiac-dev` to `~/.kube/config` and makes it the current context. To leave your usual kubeconfig alone, set `KUBECONFIG` to **one absolute file path** before creating the cluster, then use that same path for resume and delete. For concurrent jobs, give each job its own file and cluster name. See [the isolated lab example](https://kiac.dev/docs/getting-started.html#isolated-kubeconfig).
 
 ### Pick a flavor
 
@@ -206,7 +206,7 @@ A GPU cluster uses krunkit for its complete VM topology so every node shares one
 
 This is real Apple GPU access through virtio-gpu/Venus and Vulkan, not CUDA compatibility. Krunkit currently exposes Venus to every VM in a GPU cluster, but Kiac publishes schedulable inventory and mounts `/dev/dri` into allocated workloads only for `-gpu-N` workers. Kiac does not advertise `nvidia.com/gpu`, and CUDA, NVML, `nvidia-smi`, Metal, and MLX are unavailable inside Linux pods. Follow the [complete GPU and inference lab](examples/gpu-lab.md) for DRA memory requests, pinned inference workloads, compatibility rewrites, and a native Metal-versus-Venus benchmark.
 
-GPU mode is beta. See the [tested profiles and limitations](https://saiyam1814.github.io/kiac/docs/gpu.html#beta-validation) for live health and recovery coverage on M1 Max/macOS 27.0.1; host sleep/wake is untested. The transfer health check does not prove shader correctness, and memory requests provide VM-window accounting rather than physical GPU memory isolation.
+GPU mode is beta. See the [tested profiles and limitations](https://kiac.dev/docs/gpu.html#beta-validation) for live health and recovery coverage on M1 Max/macOS 27.0.1; host sleep/wake is untested. The transfer health check does not prove shader correctness, and memory requests provide VM-window accounting rather than physical GPU memory isolation.
 
 `kiac gpu bench` uses four CPU threads for both backends and records the reported llama.cpp build IDs, GPU identity, and timing variability. The host binary is not version-pinned: differing build IDs mean the comparison cannot isolate virtualization overhead. Each run owns a temporary, uniquely labelled pod in the `default` namespace; cleanup does not target another run's pod.
 
@@ -251,7 +251,7 @@ kubectl --context kiac-native-lab delete -f "$KIAC_NATIVE_EXAMPLE"
 kiac gpu native uninstall --name native-lab
 ```
 
-One exclusive lease covers Kiac's host service across attached clusters; other Mac applications still share the physical GPU. The completed M1 Max/macOS 27.0.1 profile verified 65,536 Metal results with zero error, TinyLlama 23/23 layer offload, a non-root DRA client Pod, driver replacement, broker restart credential rotation and VM recovery with a separate restartable consumer. The bundled one-shot Pod must be recreated after worker loss. Read the [native Metal alpha guide](https://saiyam1814.github.io/kiac/docs/gpu-native.html) for architecture, credentials, limits and recovery scope.
+One exclusive lease covers Kiac's host service across attached clusters; other Mac applications still share the physical GPU. The completed M1 Max/macOS 27.0.1 profile verified 65,536 Metal results with zero error, TinyLlama 23/23 layer offload, a non-root DRA client Pod, driver replacement, broker restart credential rotation and VM recovery with a separate restartable consumer. The bundled one-shot Pod must be recreated after worker loss. Read the [native Metal alpha guide](https://kiac.dev/docs/gpu-native.html) for architecture, credentials, limits and recovery scope.
 
 ### Run Portainer CE on kiac
 
@@ -263,7 +263,7 @@ This example installs Portainer Community Edition as an optional application ins
 ./examples/portainer.sh cleanup
 ```
 
-The script pins Portainer CE `2.39.5` and chart `239.5.0`, waits for its PVC and LoadBalancer address, authenticates with the generated admin credential, registers the kiac cluster in Portainer, and reads the cluster's nodes through Portainer's Kubernetes API proxy. The complete workflow was rerun against the released `kiac v0.5.0`; see [Run Portainer CE on kiac](https://saiyam1814.github.io/kiac/docs/portainer.html) or [`examples/portainer-lab.md`](examples/portainer-lab.md).
+The script pins Portainer CE `2.39.5` and chart `239.5.0`, waits for its PVC and LoadBalancer address, authenticates with the generated admin credential, registers the kiac cluster in Portainer, and reads the cluster's nodes through Portainer's Kubernetes API proxy. The complete workflow was rerun against the released `kiac v0.5.0`; see [Run Portainer CE on kiac](https://kiac.dev/docs/portainer.html) or [`examples/portainer-lab.md`](examples/portainer-lab.md).
 
 ### Run Rancher on kiac
 
@@ -275,9 +275,9 @@ This example installs open-source Rancher Manager on a dedicated kiac cluster. R
 ./examples/rancher.sh cleanup
 ```
 
-Rancher Manager and its stable chart are pinned to `2.14.3` on Kubernetes `1.34`. The verifier reaches the dashboard through the HTTPS Gateway, authenticates to the live API, confirms the server version, waits for Rancher's local cluster to become active, and lists its node. See [Run Rancher on kiac](https://saiyam1814.github.io/kiac/docs/rancher.html) or [`examples/rancher-lab.md`](examples/rancher-lab.md).
+Rancher Manager and its stable chart are pinned to `2.14.3` on Kubernetes `1.34`. The verifier reaches the dashboard through the HTTPS Gateway, authenticates to the live API, confirms the server version, waits for Rancher's local cluster to become active, and lists its node. See [Run Rancher on kiac](https://kiac.dev/docs/rancher.html) or [`examples/rancher-lab.md`](examples/rancher-lab.md).
 
-The [integration labs](https://saiyam1814.github.io/kiac/docs/labs.html) also cover Gateway API, observability, k8gb failover, OpenChoreo, node failure, and reboot recovery.
+The [integration labs](https://kiac.dev/docs/labs.html) also cover Gateway API, observability, k8gb failover, OpenChoreo, node failure, and reboot recovery.
 
 ### See the isolation pay off
 
@@ -342,7 +342,7 @@ kiac delete cluster --name dev
 
 One honest caveat is tracked upstream in apple/container's vmnet layer: after `kiac stop node` + `kiac start node`, new TCP connections from your Mac to that one restarted VM can drop. In-cluster traffic keeps working, reboot plus `kiac resume` is unaffected, and the default edge proxy handles the separate large-upload TSO path for NodePort and LoadBalancer traffic. Details and workarounds live in the docs troubleshooting page.
 
-Full guides and command reference live on the [docs site](https://saiyam1814.github.io/kiac/).
+Full guides and command reference live on the [docs site](https://kiac.dev/).
 
 `create cluster`, `delete cluster`, `get clusters`, and `get nodes` reject extra positional arguments. Select a cluster with `--name` where supported, for example `kiac delete cluster --name dev`, rather than `kiac delete cluster dev`. Creation requires a positive `--wait` duration. K3s also accepts full release versions such as `v1.36.4+k3s1` or `v1.36.4-k3s1`, preserving an explicit K3s build revision.
 
@@ -383,7 +383,7 @@ To preview a config before creating it, run `kiac create cluster --config cluste
 | `--dry-run` | `false` | show the resolved cluster plan without downloads or VM creation |
 | `--wait` | `5m` | positive timeout for each readiness step, including CNI installation; zero and negative values are rejected |
 
-`--publish` is supported on ordinary apple/container clusters and forwards only to the control-plane VM. Publishing port 6443 does not add certificate SANs. For kubeadm, a client connecting through a published endpoint can retain verified TLS by setting `tls-server-name` to the existing certificate identity `kiac-<name>-control-plane`, while retaining the generated CA and client credentials. The generated kubeconfig still uses the node address; changing its endpoint is a separate client configuration step. See [connecting from a trusted LAN](https://saiyam1814.github.io/kiac/docs/networking.html#lan-api) for both distros.
+`--publish` is supported on ordinary apple/container clusters and forwards only to the control-plane VM. Publishing port 6443 does not add certificate SANs. For kubeadm, a client connecting through a published endpoint can retain verified TLS by setting `tls-server-name` to the existing certificate identity `kiac-<name>-control-plane`, while retaining the generated CA and client credentials. The generated kubeconfig still uses the node address; changing its endpoint is a separate client configuration step. See [connecting from a trusted LAN](https://kiac.dev/docs/networking.html#lan-api) for both distros.
 
 ## How it works
 
@@ -397,11 +397,11 @@ On systemd-backed nodes, `kiac resume cluster` repairs stale edge-proxy API cred
 
 GPU mode is deliberately opt-in. When `--gpu-workers` is nonzero, Kiac builds the complete cluster on krunkit and vmnet-helper so control-plane, ordinary-worker, and GPU-worker traffic stays on one reliable VM network. Only `-gpu-N` workers expose `/dev/dri` to selected pods and publish `kiac.dev/gpu`, through either a device plugin or Kubernetes DRA. The same cluster manager owns inventory, delete, stop/start, resume, networking, storage, LoadBalancer, Gateway, observability, verify, and support operations across both backends. Neither mode touches the Docker socket, so Kiac coexists with Docker Desktop, Rancher Desktop, kind, and k3d.
 
-Host bind mounts use ordinary `container run`, not `container machine`; `/Users` is therefore not shared automatically. A configured mount is attached independently to every node and remains attached when that container is stopped and started or resumed. See [Storage & metrics](https://saiyam1814.github.io/kiac/docs/storage-and-metrics.html#host-bind-mounts) for the required Kubernetes `hostPath` layer and security implications.
+Host bind mounts use ordinary `container run`, not `container machine`; `/Users` is therefore not shared automatically. A configured mount is attached independently to every node and remains attached when that container is stopped and started or resumed. See [Storage & metrics](https://kiac.dev/docs/storage-and-metrics.html#host-bind-mounts) for the required Kubernetes `hostPath` layer and security implications.
 
 ## Contributing
 
-Issues and PRs are welcome, from typo fixes to new addons. A good way in: try the configs in [`examples/`](examples/), read the [docs site](https://saiyam1814.github.io/kiac/), and open an issue for anything that surprised you. If you want to build something bigger, open an issue first so we can agree on the shape.
+Issues and PRs are welcome, from typo fixes to new addons. A good way in: try the configs in [`examples/`](examples/), read the [docs site](https://kiac.dev/), and open an issue for anything that surprised you. If you want to build something bigger, open an issue first so we can agree on the shape.
 
 ## Credits
 
