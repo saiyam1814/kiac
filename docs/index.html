@@ -4,19 +4,19 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>kiac - Kubernetes on your Mac with Apple GPU support</title>
-<meta name="description" content="Kiac v0.13.0 adds a native Metal service for Kubernetes workloads on Apple silicon, Mac GPU details in the dashboard, and standalone kubeconfig export.">
+<meta name="description" content="Kiac v0.15.0 runs Kubernetes in lightweight Apple silicon VMs. Preview clusters before boot, run Vulkan GPU workers (beta), or request native Metal inference (alpha).">
 <meta name="theme-color" content="#f5f7fa">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://saiyam1814.github.io/kiac/">
 <meta property="og:title" content="kiac - Kubernetes in Apple Containers">
-<meta property="og:description" content="Kiac v0.13.0 adds a native Metal service alpha, Mac GPU details in the dashboard, and standalone kubeconfig export.">
+<meta property="og:description" content="Kiac v0.15.0: plan clusters before boot. One VM per node, Vulkan GPU workers (beta), and a native Metal service (alpha).">
 <meta property="og:image" content="https://saiyam1814.github.io/kiac/assets/banner.png">
 <meta property="og:image:alt" content="Kiac runs Kubernetes in Apple Containers with a lightweight VM for each node.">
 <meta property="og:image:width" content="2560">
 <meta property="og:image:height" content="800">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="kiac - Kubernetes in Apple Containers">
-<meta name="twitter:description" content="Kiac v0.13.0 adds a native Metal service alpha, Mac GPU details in the dashboard, and standalone kubeconfig export.">
+<meta name="twitter:description" content="Kiac v0.15.0: plan clusters before boot. One VM per node, Vulkan GPU workers (beta), and a native Metal service (alpha).">
 <meta name="twitter:image" content="https://saiyam1814.github.io/kiac/assets/banner.png">
 <meta name="twitter:image:alt" content="Kiac runs Kubernetes in Apple Containers with a lightweight VM for each node.">
 <link rel="canonical" href="https://saiyam1814.github.io/kiac/">
@@ -528,7 +528,7 @@
 
   @media (max-width: 960px) {
     .nav-links { gap: 16px; }
-    .nav-links a:nth-child(2), .nav-links a:nth-child(3) { display: none; }
+    .nav-links a[href="#updates"], .nav-links a[href="#labs"] { display: none; }
     .hero h1 { font-size: 68px; }
     .hero-headline { font-size: 28px; max-width: 540px; }
     .gpu-layout, .architecture-layout, .install-layout { grid-template-columns: 1fr; gap: 40px; }
@@ -550,7 +550,7 @@
       gap: 0;
     }
     .nav-links.open { display: flex; }
-    .nav-links a, .nav-links a:nth-child(2), .nav-links a:nth-child(3) { display: block; padding: 9px 4px; }
+    .nav-links a, .nav-links a[href="#updates"], .nav-links a[href="#labs"] { display: block; padding: 9px 4px; }
     .nav-links .nav-cta { margin-top: 6px; padding: 10px 12px; text-align: center; }
     .hero {
       min-height: calc(100svh - 108px);
@@ -595,6 +595,48 @@
     .supply-list { grid-template-columns: 1fr; }
   }
 
+
+  /* Local, illustrative presets. Only the copied CLI performs resolution. */
+  .plan-board { display: grid; grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr); gap: 24px; align-items: stretch; }
+  .plan-choices { display: grid; gap: 10px; }
+  .plan-choice { width: 100%; min-width: 0; display: grid; grid-template-columns: 44px minmax(0, 1fr) 24px; gap: 14px; align-items: center; padding: 17px 16px; border: 1px solid var(--line-strong); color: var(--ink); background: var(--white); border-radius: var(--radius); text-align: left; font: inherit; cursor: pointer; }
+  .plan-choice:hover { border-color: var(--blue); }
+  .plan-choice[aria-pressed="true"] { border-color: var(--blue); background: var(--blue-soft); box-shadow: inset 3px 0 var(--blue); }
+  .plan-symbol { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 8px; color: var(--blue-dark); background: var(--blue-soft); }
+  .plan-symbol svg { width: 27px; height: 27px; }
+  .plan-choice strong { display: block; font-size: 15px; line-height: 1.3; }
+  .plan-choice small { display: block; margin-top: 4px; color: var(--ink-soft); font-size: 12px; line-height: 1.5; }
+  .plan-dot { width: 17px; height: 17px; border: 1px solid var(--line-strong); border-radius: 50%; justify-self: end; background: var(--white); }
+  .plan-choice[aria-pressed="true"] .plan-dot { background: var(--blue); border: 4px solid var(--white); box-shadow: 0 0 0 1px var(--blue); }
+  .plan-output { min-width: 0; display: flex; flex-direction: column; gap: 16px; border: 1px solid #344159; border-radius: 10px; padding: 24px; background: var(--night); color: var(--white); }
+  .plan-output-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+  .plan-output-head strong { font-size: 18px; }
+  .plan-badge { display: inline-flex; align-items: center; gap: 6px; color: #a4ebd0; font-size: 12px; font-weight: 700; }
+  .plan-badge::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #78e0bc; }
+  .plan-facts { margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px; }
+  .plan-facts div { min-width: 0; padding: 12px; border-radius: 6px; background: var(--night-soft); }
+  .plan-facts dt { margin-bottom: 4px; color: #a9b7cb; font-size: 11px; letter-spacing: .04em; text-transform: uppercase; }
+  .plan-facts dd { margin: 0; color: #f7f9fc; font-size: 13px; font-weight: 700; overflow-wrap: anywhere; }
+  .plan-command { min-width: 0; padding: 16px; border: 1px solid #344159; border-radius: 8px; background: var(--code); }
+  .plan-command code { display: block; color: #a4ebd0; font-size: 13px; overflow-wrap: anywhere; }
+  .plan-command .copy-button { margin-top: 14px; }
+  .plan-note { margin: 0; color: #bdc9da; font-size: 13px; line-height: 1.55; }
+  .plan-guide { color: #b8d2ff; font-size: 14px; font-weight: 700; align-self: flex-start; }
+  .gpu-compare { margin: 32px 0 44px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .gpu-compare article { min-width: 0; padding: 25px; border: 1px solid #344159; border-radius: 10px; background: var(--night-soft); }
+  .gpu-compare h3 { margin: 10px 0 8px; font-size: 22px; }
+  .gpu-compare p { color: #c0cbdb; font-size: 14px; }
+  .gpu-compare code { color: #9edcc9; font-size: 13px; }
+  .gpu-compare a { color: #b8d2ff; font-weight: 700; font-size: 14px; }
+  .gpu-compare .path-tag { display: inline-block; padding: 4px 9px; border-radius: 4px; background: #26405c; color: #c0d7ff; font-size: 11px; font-weight: 800; letter-spacing: .045em; text-transform: uppercase; }
+  .gpu-compare .path-tag.alpha { background: #164638; color: #b2f0d8; }
+  .gpu-proof { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 20px 0 25px; }
+  .gpu-proof div { min-width: 0; padding: 14px; border-left: 2px solid #78e0bc; background: #101827; }
+  .gpu-proof strong { display: block; color: #a4ebd0; font-size: 24px; line-height: 1.1; font-weight: 800; }
+  .gpu-proof span { color: #c0cbdb; font-size: 12px; }
+  @media (max-width: 800px) { .plan-board, .gpu-compare { grid-template-columns: 1fr; } }
+  @media (max-width: 430px) { .plan-output { padding: 17px; } .plan-choice { grid-template-columns: 36px minmax(0, 1fr) 18px; gap: 10px; padding: 14px 12px; } .plan-symbol { width: 36px; height: 36px; } .gpu-compare article { padding: 19px; } }
+
   @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto; }
     *, *::before, *::after { transition-duration: 0.01ms !important; }
@@ -609,8 +651,8 @@
     <a class="brand" href="#top" aria-label="kiac home"><img src="assets/logo-mark.svg" alt="">kiac</a>
     <button class="menu-button" type="button" aria-expanded="false" aria-controls="nav-links">Menu</button>
     <div class="nav-links" id="nav-links">
-      <a href="#gpu">GPU beta</a>
-      <a href="#external-workers">Worker alpha</a>
+      <a href="#gpu">Apple GPU</a>
+      <a href="#plan">Plan a cluster</a>
       <a href="#updates">What's new</a>
       <a href="#labs">Labs</a>
       <a href="docs/index.html">Docs</a>
@@ -622,13 +664,13 @@
 <header class="hero" id="top">
   <img class="hero-art" src="assets/hero-gpu-v071.webp" width="2400" height="1350" alt="Four lightweight virtual-machine nodes connected on an Apple silicon style chip, including one GPU worker" fetchpriority="high">
   <div class="hero-inner">
-    <a class="release-link" href="https://github.com/saiyam1814/kiac/releases/tag/v0.13.0"><span class="release-dot" aria-hidden="true"></span>v0.13.0 &middot; Native Metal alpha</a>
+    <a class="release-link" href="https://github.com/saiyam1814/kiac/releases/tag/v0.15.0"><span class="release-dot" aria-hidden="true"></span>v0.15.0 &middot; Plan before boot</a>
     <h1>kiac</h1>
-    <p class="hero-headline">Real Kubernetes nodes.<br>Apple GPU support.</p>
-    <p class="hero-copy">Build Kubernetes 1.37 clusters on Apple silicon with a lightweight VM for every node. Run Vulkan workloads on dedicated GPU workers (beta). Use Kubernetes DRA to request native Metal compute or llama.cpp inference on your Mac (alpha).</p>
+    <p class="hero-headline">One VM per node.<br>Your Mac GPU, two ways.</p>
+    <p class="hero-copy">Build real Kubernetes 1.37 clusters on Apple silicon. Preview your topology before boot, then run ordinary workloads, Linux Vulkan workloads on GPU workers (beta), or native Metal inference on your Mac (alpha).</p>
     <div class="hero-actions">
-      <a class="button button-primary" href="#install">Create your first cluster</a>
-      <a class="button button-secondary" href="docs/gpu.html">Explore Apple GPU nodes</a>
+      <a class="button button-primary" href="#plan">Plan your first cluster</a>
+      <a class="button button-secondary" href="#gpu">Explore the GPU paths</a>
     </div>
     <div class="install-command">
       <code><span class="prompt">$</span> brew install --cask saiyam1814/tap/kiac</code>
@@ -642,20 +684,63 @@
     <div class="proof-grid">
       <div class="proof-item"><strong>Kubernetes 1.37</strong><span>Pinned for kubeadm and K3s</span></div>
       <div class="proof-item"><strong>2 VM backends</strong><span>apple/container and krunkit</span></div>
-      <div class="proof-item"><strong>DRA + device plugin</strong><span>Honest <code>kiac.dev/gpu</code> scheduling</span></div>
+      <div class="proof-item"><strong>2 GPU paths</strong><span>Vulkan beta and Metal service alpha</span></div>
       <div class="proof-item"><strong><a href="https://landscape.cncf.io/?search=kiac&amp;item=platform--certified-kubernetes-installer--kiac">CNCF Landscape</a></strong><span>Listed in the cloud native ecosystem</span></div>
+    </div>
+  </section>
+
+
+  <section class="band band-soft" id="plan">
+    <div class="inner">
+      <div class="section-head">
+        <p class="eyebrow">New in v0.15.0 &middot; Cluster preview</p>
+        <h2>Plan your cluster before it boots.</h2>
+        <p>Pick a workload. Copy the preview command into your Mac terminal. Kiac resolves the backend, versions, topology and image or boot disk without downloading artifacts or starting VMs.</p>
+      </div>
+      <div class="plan-board">
+        <div class="plan-choices" role="group" aria-label="Choose a cluster example">
+          <button class="plan-choice" type="button" data-plan="daily" aria-pressed="true">
+            <span class="plan-symbol" aria-hidden="true"><svg viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="24" height="24" rx="4"/><rect x="7" y="7" width="16" height="7" rx="1"/><path d="M7 18h7v5H7zM17 18h6v5h-6z"/></svg></span>
+            <span><strong>Everyday Kubernetes</strong><small>kubeadm, two workers, no GPU dependencies</small></span><span class="plan-dot" aria-hidden="true"></span>
+          </button>
+          <button class="plan-choice" type="button" data-plan="vulkan" aria-pressed="false">
+            <span class="plan-symbol" aria-hidden="true"><svg viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="5" y="5" width="20" height="20" rx="3"/><rect x="10" y="10" width="10" height="10" rx="1"/><path d="M11 1v4m8-4v4m-8 20v4m8-4v4M1 11h4m-4 8h4m20-8h4m-4 8h4"/></svg></span>
+            <span><strong>Vulkan GPU worker &middot; Beta</strong><small>krunkit, K3s, one GPU worker allocated through DRA</small></span><span class="plan-dot" aria-hidden="true"></span>
+          </button>
+          <button class="plan-choice" type="button" data-plan="metal" aria-pressed="false">
+            <span class="plan-symbol" aria-hidden="true"><svg viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 6h10v10H3zM17 14h10v10H17zM13 11h6v3m-4 9H7v-7"/><path d="m15 7 4 4-4 4"/></svg></span>
+            <span><strong>Native Metal service &middot; Alpha</strong><small>ordinary K3s VMs, host inference via an HTTPS lease</small></span><span class="plan-dot" aria-hidden="true"></span>
+          </button>
+        </div>
+        <div class="plan-output">
+          <div class="plan-output-head"><strong>Example topology</strong><span class="plan-badge">Preview only</span></div>
+          <dl class="plan-facts" aria-live="polite">
+            <div><dt>Backend</dt><dd id="plan-backend">apple/container</dd></div>
+            <div><dt>Node layout</dt><dd id="plan-nodes">1 control plane + 2 workers</dd></div>
+            <div><dt>Network</dt><dd id="plan-network">IPv4 &middot; kindnet</dd></div>
+            <div><dt>GPU allocation</dt><dd id="plan-gpu">None</dd></div>
+          </dl>
+          <div class="plan-command">
+            <code id="plan-command">kiac create cluster --name dev --workers 2 --dry-run</code>
+            <button class="copy-button" type="button" id="plan-copy" data-copy="kiac create cluster --name dev --workers 2 --dry-run" aria-label="Copy selected preview command">Copy</button>
+          </div>
+          <p class="plan-note" id="plan-note" aria-live="polite">The CLI preview reports selected inputs. It does not check host compatibility or whether an image is available. Run <code>kiac doctor</code> before creating the cluster.</p>
+          <a id="plan-guide" class="plan-guide" href="docs/getting-started.html">Open the getting started guide &rarr;</a>
+        </div>
+      </div>
+      <noscript><p>Enable JavaScript to switch preview presets. The <a href="docs/cli-reference.html#create-cluster">CLI reference</a> contains the commands.</p></noscript>
     </div>
   </section>
 
   <section class="band" id="updates">
     <div class="inner">
       <div class="section-head">
-        <p class="eyebrow">Recent releases</p>
+        <p class="eyebrow">Release highlights</p>
         <h2>What's new in kiac.</h2>
       </div>
       <div class="lab-grid">
-        <a class="lab" href="https://github.com/saiyam1814/kiac/releases/tag/v0.13.0"><span class="lab-type">v0.13.0 &middot; Latest</span><h3>Native Metal from Kubernetes.</h3><p>Try the native Metal service alpha, inspect GPU worker health and DRA reservations in the dashboard, and export a standalone kubeconfig.</p><span class="lab-cta">Read the release &rarr;</span></a>
-        <a class="lab" href="https://github.com/saiyam1814/kiac/releases/tag/v0.12.0"><span class="lab-type">v0.12.0</span><h3>See your runtime settings and usage.</h3><p>Read-only DNS-default inspection with <code>kiac doctor --dns</code> and dashboard CPU and memory samples for Apple/container nodes, separate from Kubernetes metrics.</p><span class="lab-cta">Read the release &rarr;</span></a>
+        <a class="lab" href="https://github.com/saiyam1814/kiac/releases/tag/v0.15.0"><span class="lab-type">v0.15.0 &middot; Latest</span><h3>Preview your cluster before boot.</h3><p>Use <code>--dry-run</code> to resolve topology, image or GPU disk, distribution, network and kernel without starting VMs or downloading assets.</p><span class="lab-cta">Read the release &rarr;</span></a>
+        <a class="lab" href="https://github.com/saiyam1814/kiac/releases/tag/v0.13.0"><span class="lab-type">v0.13.0</span><h3>Native Metal from Kubernetes.</h3><p>Try the native Metal service alpha, inspect GPU worker health and DRA reservations in the dashboard, and export a standalone kubeconfig.</p><span class="lab-cta">Read the release &rarr;</span></a>
         <a class="lab" href="https://github.com/saiyam1814/kiac/releases/tag/v0.11.0"><span class="lab-type">v0.11.0</span><h3>GPU beta. Worker alpha.</h3><p>Continuous Vulkan health, allocation recovery, external K3s workers over WireGuard, better benchmark sizing, and disk preflight checks.</p><span class="lab-cta">Read the release &rarr;</span></a>
       </div>
     </div>
@@ -663,6 +748,31 @@
 
   <section class="band band-night" id="gpu">
     <div class="inner">
+      <div class="section-head">
+        <p class="eyebrow">Apple GPU &middot; Two distinct paths</p>
+        <h2>Choose where your GPU work runs.</h2>
+        <p>Both paths use the Mac's physical GPU. The Linux Vulkan path gives selected workloads a render device; the native Metal path gives Pods access to a host service. Neither provides CUDA or independent physical GPU memory partitions.</p>
+      </div>
+      <div class="gpu-compare">
+        <article>
+          <span class="path-tag">Beta &middot; Vulkan device</span>
+          <h3>Run GPU code inside Linux.</h3>
+          <p>Dedicated <code>krunkit</code> workers expose the render device to allocated containers through virtio-gpu and Venus/Vulkan.</p>
+          <p>Schedule through <code>kiac.dev/gpu</code> or the corresponding DRA device class.</p>
+          <a href="docs/gpu.html">Run the Vulkan lab &rarr;</a>
+        </article>
+        <article id="native-metal">
+          <span class="path-tag alpha">Alpha &middot; Native Metal service</span>
+          <h3>Run inference on the Mac.</h3>
+          <p>A Pod requests a <code>metal.kiac.dev</code> claim. Kiac mounts a short-lived HTTPS credential, and the Mac service executes Metal work outside the Linux Pod.</p>
+          <div class="gpu-proof" aria-label="Previously validated M1 Max profile">
+            <div><strong>65,536</strong><span>vector elements, zero error</span></div>
+            <div><strong>23/23</strong><span>TinyLlama layers offloaded</span></div>
+          </div>
+          <p>Results from the <a href="docs/gpu-native.html#validation">completed M1 Max validation</a>, not a guarantee for every Mac. The exclusive lease controls the Kiac service, not other host workloads or their memory.</p>
+          <a href="docs/gpu-native.html">Follow the native Metal walkthrough &rarr;</a>
+        </article>
+      </div>
       <div class="gpu-layout">
         <div>
           <div class="section-head">
@@ -852,9 +962,10 @@
       </div>
       <div class="install-stack">
         <div class="install-block"><span>01 &middot; Install kiac</span><code>brew install --cask saiyam1814/tap/kiac</code></div>
-        <div class="install-block"><span>Already installed? &middot; Upgrade to v0.13.0</span><code>brew update &amp;&amp; brew upgrade --cask kiac</code></div>
+        <div class="install-block"><span>Already installed? &middot; Upgrade to v0.15.0</span><code>brew update &amp;&amp; brew upgrade --cask kiac</code></div>
         <div class="install-block"><span>02 &middot; Check the host</span><code>kiac doctor</code></div>
-        <div class="install-block"><span>03 &middot; Create a daily cluster</span><code>kiac create cluster --name dev --workers 2</code></div>
+        <div class="install-block"><span>03 &middot; Preview a daily cluster</span><code>kiac create cluster --name dev --workers 2 --dry-run</code></div>
+        <div class="install-block"><span>04 &middot; Create it after preflight</span><code>kiac create cluster --name dev --workers 2</code></div>
         <div class="install-block"><span>GPU beta &middot; Check optional dependencies</span><code>kiac gpu doctor</code></div>
         <div class="install-block"><span>GPU beta &middot; Create a DRA cluster</span><code>kiac create cluster --name gpu --distro k3s --workers 1 --gpu-workers 1 --gpu-resource-driver dra --memory 4G</code></div>
         <div class="hero-actions">
@@ -887,7 +998,7 @@
     </div>
     <div class="footer-links">
       <a href="docs/index.html">Documentation</a>
-      <a href="https://github.com/saiyam1814/kiac/releases/tag/v0.13.0">v0.13.0 release</a>
+      <a href="https://github.com/saiyam1814/kiac/releases/tag/v0.15.0">v0.15.0 release</a>
       <a href="https://github.com/saiyam1814/kiac">GitHub</a>
       <a href="https://landscape.cncf.io/?search=kiac&amp;item=platform--certified-kubernetes-installer--kiac">CNCF Landscape</a>
     </div>
@@ -927,6 +1038,44 @@
       return copied;
     }
   };
+
+
+  const examples = {
+    daily: {
+      backend: 'apple/container', nodes: '1 control plane + 2 workers',
+      network: 'IPv4 · kindnet', gpu: 'None',
+      command: 'kiac create cluster --name dev --workers 2 --dry-run',
+      note: 'The CLI preview reports selected inputs. It does not check host compatibility or artifact availability. Run kiac doctor before creating.',
+      href: 'docs/getting-started.html', guide: 'Open the getting started guide →'
+    },
+    vulkan: {
+      backend: 'krunkit', nodes: '1 control plane + 1 worker + 1 GPU worker',
+      network: 'IPv4 · bundled Flannel', gpu: 'DRA · Vulkan',
+      command: 'kiac create cluster --name gpu-lab --distro k3s --k8s-version 1.37 --workers 1 --gpu-workers 1 --gpu-resource-driver dra --memory 4G --dry-run',
+      note: 'All node VMs use krunkit; only the GPU worker publishes inventory. Preview does not test hardware, boot disks or the renderer. Run kiac gpu doctor first.',
+      href: 'docs/gpu.html', guide: 'Open the Vulkan GPU lab →'
+    },
+    metal: {
+      backend: 'apple/container', nodes: '1 control plane + 1 worker',
+      network: 'IPv4 · kindnet', gpu: 'Host service · separate install',
+      command: 'kiac create cluster --name native-lab --distro k3s --k8s-version 1.37 --workers 1 --cpus 2 --memory 2G --dry-run',
+      note: 'This previews the ordinary cluster only. Native Metal requires a separately started Mac service and DRA driver installation. No Linux GPU device or model memory is allocated by this command.',
+      href: 'docs/gpu-native.html', guide: 'Open the native Metal setup →'
+    }
+  };
+  const choosePlan = (button) => {
+    const plan = examples[button.dataset.plan];
+    if (!plan) return;
+    document.querySelectorAll('[data-plan]').forEach(option => option.setAttribute('aria-pressed', String(option === button)));
+    ['backend', 'nodes', 'network', 'gpu', 'command', 'note'].forEach(key => { document.getElementById('plan-' + key).textContent = plan[key]; });
+    const copy = document.getElementById('plan-copy');
+    copy.dataset.copy = plan.command;
+    copy.textContent = 'Copy';
+    const guide = document.getElementById('plan-guide');
+    guide.href = plan.href;
+    guide.textContent = plan.guide;
+  };
+  document.querySelectorAll('[data-plan]').forEach(button => button.addEventListener('click', () => choosePlan(button)));
 
   document.querySelectorAll('[data-copy]').forEach((button) => {
     button.addEventListener('click', async () => {

@@ -66,7 +66,9 @@
   <pre><code>kiac doctor --fix    <span class="c"># runs: container system start</span></code></pre>
   <p>Before creating ordinary nodes, inspect the runtime's merged DNS defaults with <code>kiac doctor --dns</code>. It shows inherited nameservers, domain, search domains and options without changing configuration or testing resolver reachability. See the <a href="cli-reference.html#doctor">doctor flags</a>.</p>
 
-  <h2 id="create">2. Create a cluster</h2>
+  <h2 id="create">2. Preview, then create a cluster</h2>
+  <pre><code>kiac create cluster --name dev --workers 2 --dry-run</code></pre>
+  <p>New in v0.15.0: preview the resolved backend, node image or GPU boot disk, Kubernetes version, node counts, network and kernel. The plan does not create resources, pull images or verify host compatibility or artifact availability. After reviewing the plan and checking the host, create the cluster:</p>
   <pre><code>kiac create cluster --name dev --workers 2</code></pre>
   <p>What happens, step by step:</p>
   <ol>
