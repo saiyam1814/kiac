@@ -59,7 +59,9 @@
   <h1>Config file</h1>
   <p class="lede">Describe the whole cluster in one YAML file and check it into your repo, so <code>kiac create cluster --config cluster.yaml</code> gives everyone on the team the same cluster.</p>
 
-  <pre><code>kiac create cluster --config cluster.yaml</code></pre>
+  <pre><code>kiac create cluster --config cluster.yaml --dry-run
+kiac create cluster --config cluster.yaml</code></pre>
+  <p>The first command previews the resolved config before downloading or creating anything. The second actually creates the cluster. <code>--dry-run</code> is a CLI flag, not a YAML field, and does not check host compatibility or image availability.</p>
 
   <h2 id="example">Full example</h2>
   <p>This is <a href="https://github.com/saiyam1814/kiac/blob/main/examples/cluster.yaml">examples/cluster.yaml</a> from the repo; every key is optional:</p>

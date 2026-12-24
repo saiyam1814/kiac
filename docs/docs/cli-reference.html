@@ -70,9 +70,11 @@ kiac create cluster --cni cilium --kernel full
 kiac create cluster --cni flannel --kernel full
 kiac create cluster --distro k3s --workers 1 --gpu-workers 1 --gpu-resource-driver dra --memory 4G
 kiac create cluster --mount type=bind,source="$PWD",target=/workspace,readonly
-kiac create cluster --config cluster.yaml</code></pre>
+kiac create cluster --config cluster.yaml
+kiac create cluster --config cluster.yaml --dry-run</code></pre>
   <table>
     <tr><th>Flag</th><th>Default</th><th>Description</th></tr>
+    <tr><td><code>--dry-run</code></td><td><code>false</code></td><td>show the resolved backend, Kubernetes version, image or GPU boot disk, node counts, network and kernel without downloading artifacts or creating VMs. Host compatibility and artifact availability are not checked.</td></tr>
     <tr><td><code>--config</code></td><td></td><td>cluster config YAML (see <a href="config-file.html">Config file</a>); flags set explicitly on the command line override file values</td></tr>
     <tr><td><code>--name</code></td><td><code>dev</code></td><td>cluster name (lowercase letters, digits, dashes)</td></tr>
     <tr><td><code>--workers</code></td><td><code>0</code></td><td>number of worker nodes (control plane is untainted when 0)</td></tr>
