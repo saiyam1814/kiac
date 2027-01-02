@@ -74,7 +74,7 @@ make test           <span class="c"># go test ./...</span>
 make lint           <span class="c"># go vet ./...</span>
 make ci             <span class="c"># exact formatting, generation, race, vet, and build gate</span>
 ./bin/kiac doctor</code></pre>
-  <p>You need Go, plus the same runtime requirements as any user (Apple silicon, apple/container 1.6.0+ for ordinary clusters; 1.6.1 recommended). Unit tests run anywhere; actually creating clusters needs the real runtime.</p>
+  <p>You need Go 1.27 or newer (CI uses 1.27.5), plus the same runtime requirements as any user (Apple silicon, apple/container 1.6.0+ for ordinary clusters; 1.6.1 recommended). Unit tests run anywhere; actually creating clusters needs the real runtime.</p>
 
   <h2 id="layout">Project layout</h2>
   <table>
