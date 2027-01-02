@@ -115,6 +115,8 @@ brew install --cask saiyam1814/tap/kiac
 <details>
 <summary>Other install methods</summary>
 
+Source builds of the current development branch require Go 1.27 or newer (CI uses 1.27.5). The Homebrew cask does not require Go.
+
 ```bash
 # With Go
 go install github.com/saiyam1814/kiac@latest
